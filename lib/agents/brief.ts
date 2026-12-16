@@ -6,6 +6,7 @@ import { briefs, artifacts } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
 import { geminiFlash } from '@/lib/models';
+import { generateObjectWithFallback } from '@/lib/llm';
 
 export const BriefPayloadSchema = z.object({
   title: z.string().describe('Short descriptive title for the brief'),
@@ -52,18 +53,18 @@ export async function createBriefFromPrompt(input: string, userId: string) {
     targetId: row.id,
     inputHash: sha256(input),
     outputHash: sha256(JSON.stringify(object)),
+    metadata: { model: 'gemini' },
   });
 
   return row;
 }
 
-/** Condense an existing brief — DeepSeek. */
+/** Condense an existing brief — DeepSeek primary, Gemini fallback. */
 export async function condenseBrief(briefId: string, userId: string) {
   const brief = await db.query.briefs.findFirst({ where: eq(briefs.id, briefId) });
   if (!brief) throw new Error('Brief not found');
 
-  const { object } = await generateObject({
-    model: geminiFlash,
+  const { object, usedModel, primaryError } = await generateObjectWithFallback({
     schema: CondensedBriefSchema,
     system: 'You condense marketing briefs. Preserve every constraint and KPI verbatim. Be concise and factual.',
     prompt: `Brief JSON:\n${JSON.stringify(brief.payload, null, 2)}`,
@@ -88,6 +89,7 @@ export async function condenseBrief(briefId: string, userId: string) {
     targetType: 'brief',
     targetId: briefId,
     outputHash: sha256(JSON.stringify(object)),
+    metadata: { model: usedModel, fallbackReason: primaryError ?? null },
   });
 
   return artifact;

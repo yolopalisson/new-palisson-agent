@@ -1,11 +1,10 @@
-import { generateObject } from 'ai';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
-import { geminiFlash } from '@/lib/models';
+import { generateObjectWithFallback } from '@/lib/llm';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 
 export const RecommendationSchema = z.object({
@@ -30,8 +29,7 @@ export async function recommendActions(briefId: string, userId: string) {
 
   const snapshot = await getAnalyticsSnapshot(userId);
 
-  const { object } = await generateObject({
-    model: geminiFlash,
+  const { object, usedModel, primaryError } = await generateObjectWithFallback({
     schema: RecommendationSchema,
     system:
       'You are a pragmatic marketing strategist for Palisson Tech & Media. Suggest concrete next actions grounded only in the brief and any analytics provided. Never invent metrics, traffic numbers, or client names. Be direct and practical.',
@@ -67,6 +65,7 @@ export async function recommendActions(briefId: string, userId: string) {
     targetType: 'brief',
     targetId: briefId,
     outputHash: sha256(JSON.stringify(object)),
+    metadata: { model: usedModel, fallbackReason: primaryError ?? null },
   });
 
   return artifact;
