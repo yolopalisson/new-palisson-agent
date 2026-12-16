@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { CopyButton } from '@/components/copy-button';
+import { downloadTextFile, researchToMarkdown, sanitizeFilename } from '@/lib/format';
 
 type BriefOption = { id: string; title: string };
 
@@ -31,7 +33,12 @@ export default function ResearchPage() {
 
   async function loadResearch() {
     const res = await fetch('/api/research');
-    if (res.ok) setItems(await res.json());
+    if (res.ok) {
+      setItems(await res.json());
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? `Failed to load research (${res.status})`);
+    }
   }
 
   async function loadBriefs() {
@@ -66,6 +73,8 @@ export default function ResearchPage() {
       setError(data.error ?? 'Research failed');
       return;
     }
+    const created = await res.json();
+    setItems((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
     setCompetitor('');
     setFocus('');
     setBriefId('');
@@ -154,13 +163,28 @@ export default function ResearchPage() {
         ) : (
           items.map((item) => {
             const p = item.payload ?? {};
+            const markdown = researchToMarkdown(p);
+            const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
+
             return (
               <article key={item.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
-                <header className="border-b border-neutral-100 pb-3">
-                  <h3 className="text-xl font-semibold">{p.title ?? p.competitor ?? 'Research document'}</h3>
-                  <p className="text-xs text-neutral-500 mt-1">
-                    Generated {new Date(item.createdAt).toLocaleString()}
-                  </p>
+                <header className="border-b border-neutral-100 pb-3 flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <h3 className="text-xl font-semibold">{p.title ?? p.competitor ?? 'Research document'}</h3>
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Generated {new Date(item.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CopyButton text={markdown} label="Copy Markdown" copiedLabel="Copied Markdown" />
+                    <button
+                      type="button"
+                      onClick={() => downloadTextFile(filename, markdown)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium text-neutral-800 hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                    >
+                      Download .md
+                    </button>
+                  </div>
                 </header>
 
                 {p.overview && (
@@ -185,6 +209,17 @@ export default function ResearchPage() {
                         <li key={i}>
                           <span className="font-medium">{o.name}:</span> {o.description}
                         </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {p.strengths && p.strengths.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Strengths</h4>
+                    <ul className="list-disc pl-5 text-sm mt-1 space-y-1">
+                      {p.strengths.map((s, i) => (
+                        <li key={i}>{s}</li>
                       ))}
                     </ul>
                   </div>

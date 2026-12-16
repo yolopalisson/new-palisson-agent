@@ -2,6 +2,8 @@
 
 import { useEffect, useState, use } from 'react';
 import Link from 'next/link';
+import { CopyButton } from '@/components/copy-button';
+import { condensedBriefToText, outreachToText } from '@/lib/format';
 
 type Artifact = {
   id: string;
@@ -98,6 +100,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="flex gap-2 flex-wrap">
           <button
+            type="button"
             onClick={runCondense}
             disabled={!!busy}
             className="px-4 py-2 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2"
@@ -105,6 +108,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
             {busy === 'condense' ? 'Condensing…' : 'Condense brief'}
           </button>
           <button
+            type="button"
             onClick={runRecommend}
             disabled={!!busy}
             className="px-4 py-2 border border-neutral-300 bg-white rounded-lg font-medium hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900"
@@ -208,7 +212,10 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
             <article key={a.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-sm font-medium">{a.payload.subject}</span>
-                <span className="text-xs uppercase tracking-wide text-neutral-500">{a.status}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs uppercase tracking-wide text-neutral-500">{a.status}</span>
+                  <CopyButton text={outreachToText(a.payload)} label="Copy email" copiedLabel="Copied email" />
+                </div>
               </div>
               <p className="text-xs text-neutral-500">To: {a.payload.to}</p>
               <pre className="text-sm whitespace-pre-wrap font-sans text-neutral-800">{a.payload.body}</pre>
@@ -223,6 +230,9 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         {condensed.length === 0 && <p className="text-sm text-neutral-500">None yet.</p>}
         {condensed.map((a) => (
           <article key={a.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-2">
+            <div className="flex justify-end">
+              <CopyButton text={condensedBriefToText(a.payload)} label="Copy summary" copiedLabel="Copied summary" />
+            </div>
             <p className="text-sm">{a.payload.summary}</p>
             <div>
               <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Key points</h3>
