@@ -25,13 +25,15 @@ type Detail = {
 
 function StatusBadge({ status }: { status: string }) {
   const styles =
-    status === 'approved'
+    status === 'approved' || status === 'sent'
       ? 'pal-badge-approved'
       : status === 'rejected'
         ? 'pal-badge-rejected'
         : 'pal-badge-draft';
   return (
-    <span className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-semibold ${styles}`}>
+    <span
+      className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-semibold ${styles}`}
+    >
       {status}
     </span>
   );
@@ -128,10 +130,14 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
 
   async function reviewVariant(artifactId: string, action: 'accept' | 'reject') {
     setError(null);
-    setStatus(action === 'accept' ? 'Accepting variant…' : 'Rejecting variant…');
+    setStatus(
+      action === 'accept' ? 'Accepting variant…' : 'Rejecting variant…'
+    );
     setActingId(artifactId);
     focusTargetRef.current = artifactId;
-    const res = await fetch(`/api/artifacts/${artifactId}/${action}`, { method: 'POST' });
+    const res = await fetch(`/api/artifacts/${artifactId}/${action}`, {
+      method: 'POST',
+    });
     setActingId(null);
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
@@ -260,11 +266,15 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Objective</dt>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
+              Objective
+            </dt>
             <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.objective}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Audience</dt>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
+              Audience
+            </dt>
             <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.audience}</dd>
           </div>
           <div>
@@ -272,17 +282,23 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
             <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.kpi}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Deadline</dt>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
+              Deadline
+            </dt>
             <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.deadline ?? '—'}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Channels</dt>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
+              Channels
+            </dt>
             <dd className="mt-1 text-[var(--pal-ink)]">
               {(brief.payload.channels ?? []).join(', ') || '—'}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Constraints</dt>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
+              Constraints
+            </dt>
             <dd className="mt-1 text-[var(--pal-ink)]">
               {(brief.payload.constraints ?? []).join('; ') || '—'}
             </dd>
@@ -348,9 +364,14 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               <p className="text-sm text-[var(--pal-ink)]">{a.payload.summary}</p>
               <ul className="space-y-2">
                 {(a.payload.actions ?? []).map((act: any, i: number) => (
-                  <li key={i} className="border-t border-[var(--pal-border)] pt-2.5 text-sm">
+                  <li
+                    key={i}
+                    className="border-t border-[var(--pal-border)] pt-2.5 text-sm"
+                  >
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-[var(--pal-ink)]">{act.title}</span>
+                      <span className="font-semibold text-[var(--pal-ink)]">
+                        {act.title}
+                      </span>
                       <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded bg-[var(--pal-neutral-soft)] text-[#334155]">
                         {act.priority}
                       </span>
@@ -377,7 +398,10 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="to" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
+              <label
+                htmlFor="to"
+                className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5"
+              >
                 Recipient email
               </label>
               <input
@@ -390,7 +414,10 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               />
             </div>
             <div>
-              <label htmlFor="rname" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
+              <label
+                htmlFor="rname"
+                className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5"
+              >
                 Recipient name (optional)
               </label>
               <input
@@ -403,7 +430,10 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
+            <label
+              htmlFor="notes"
+              className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5"
+            >
               Context / notes (optional)
             </label>
             <textarea
@@ -429,7 +459,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
             )}
           </button>
           <p className="text-xs pal-muted">
-            Drafts are not sent automatically. Approve them on the{' '}
+            Drafts are not sent automatically. Edit, add CC, and approve them on the{' '}
             <Link href="/approvals" className="pal-link">
               Approvals
             </Link>{' '}
@@ -464,11 +494,35 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                     />
                   </div>
                 </div>
+
                 <p className="text-xs pal-muted">To: {a.payload.to}</p>
+
+                {Array.isArray(a.payload.cc) && a.payload.cc.length > 0 && (
+                  <p className="text-xs pal-muted">Cc: {a.payload.cc.join(', ')}</p>
+                )}
+
+                {a.status === 'sent' && a.payload.sentAt && (
+                  <p className="text-xs pal-muted">
+                    Sent {new Date(a.payload.sentAt).toLocaleString()}
+                    {a.payload.messageId ? ` · ${a.payload.messageId}` : ''}
+                  </p>
+                )}
+
                 <pre className="text-sm whitespace-pre-wrap break-words font-sans text-[var(--pal-ink)] bg-[var(--pal-paper)] border border-[var(--pal-border)] rounded-lg p-3.5">
                   {a.payload.body}
                 </pre>
+
                 <p className="text-xs pal-muted">Why: {a.payload.rationale}</p>
+
+                {a.status === 'draft' && (
+                  <p className="text-xs pal-muted">
+                    Edit, add CC, or send on the{' '}
+                    <Link href="/approvals" className="pal-link">
+                      Approvals
+                    </Link>{' '}
+                    page.
+                  </p>
+                )}
               </motion.article>
             ))}
           </AnimatePresence>

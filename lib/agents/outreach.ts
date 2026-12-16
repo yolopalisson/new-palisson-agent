@@ -10,7 +10,7 @@ import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { requiresHumanApproval } from '@/lib/policy';
 
 export const OutreachSchema = z.object({
-  subject: z.string().describe('Plain, honest email subject line'),
+  subject: z.string().describe('Plain, honest email subject line under 70 characters'),
   body: z.string().describe('Plain-text outreach email ending with a clear next step'),
   rationale: z.string().describe('Why this message is appropriate for this recipient and brief'),
 });
@@ -32,7 +32,8 @@ export async function draftOutreach(input: {
   const { object } = await generateObject({
     model: geminiFlash,
     schema: OutreachSchema,
-    system: `You write outreach emails for: ${BRAND_VOICE}\nRules: plainspoken, no hype, no fabricated claims or metrics, no fake familiarity. Keep it short enough to read in under 45 seconds. End with one clear next step. Do not claim analytics numbers that are not present in the provided snapshot.`,
+    system: `You write outreach emails for: ${BRAND_VOICE}
+Rules: plainspoken, no hype, no fabricated claims or metrics, no fake familiarity. Write in plain text only (no markdown syntax). Keep the subject concise (under 70 characters) and the email short enough to read in under 45 seconds. End with one clear next step. Do not claim analytics numbers that are not present in the provided snapshot.`,
     prompt: JSON.stringify(
       {
         brief: brief.payload,
@@ -55,6 +56,7 @@ export async function draftOutreach(input: {
       type: 'outreach',
       payload: {
         to: input.to,
+        cc: null,
         recipientName: input.recipientName ?? null,
         subject: object.subject,
         body: object.body,

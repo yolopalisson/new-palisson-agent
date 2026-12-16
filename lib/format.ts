@@ -10,13 +10,23 @@ export function sanitizeFilename(name: string): string {
 
 export function outreachToText(payload: {
   to?: string;
+  cc?: string[] | string | null;
   subject?: string;
   body?: string;
 }): string {
   const parts: string[] = [];
   if (payload.to) parts.push(`To: ${payload.to}`);
+
+  const cc = Array.isArray(payload.cc)
+    ? payload.cc.filter(Boolean)
+    : typeof payload.cc === 'string' && payload.cc.trim()
+      ? [payload.cc.trim()]
+      : [];
+  if (cc.length) parts.push(`Cc: ${cc.join(', ')}`);
+
   if (payload.subject) parts.push(`Subject: ${payload.subject}`);
   if (payload.body) parts.push('', payload.body);
+
   return parts.join('\n').trim();
 }
 
@@ -61,37 +71,38 @@ export function researchToMarkdown(payload: {
 }): string {
   const lines: string[] = [];
 
-  const title = payload.title || (payload.competitor ? `Competitor Research: ${payload.competitor}` : 'Competitor Research');
+  const title =
+    payload.title ||
+    (payload.competitor ? `Competitor Research: ${payload.competitor}` : 'Competitor Research');
   lines.push(`# ${title}`, '');
 
-  if (payload.overview) {
-    lines.push('## Overview', '', payload.overview, '');
-  }
-  if (payload.positioning) {
-    lines.push('## Positioning', '', payload.positioning, '');
-  }
+  if (payload.overview) lines.push('## Overview', '', payload.overview, '');
+  if (payload.positioning) lines.push('## Positioning', '', payload.positioning, '');
+
   if (payload.offerings?.length) {
     lines.push('## Offerings', '');
-    for (const o of payload.offerings) {
-      lines.push(`- **${o.name}:** ${o.description}`);
-    }
+    for (const o of payload.offerings) lines.push(`- **${o.name}:** ${o.description}`);
     lines.push('');
   }
+
   if (payload.strengths?.length) {
     lines.push('## Strengths', '');
     for (const s of payload.strengths) lines.push(`- ${s}`);
     lines.push('');
   }
+
   if (payload.opportunitiesForPalisson?.length) {
     lines.push('## Opportunities for Palisson Tech & Media', '');
     for (const o of payload.opportunitiesForPalisson) lines.push(`- ${o}`);
     lines.push('');
   }
+
   if (payload.recommendedActions?.length) {
     lines.push('## Recommended Actions', '');
     for (const a of payload.recommendedActions) lines.push(`- ${a}`);
     lines.push('');
   }
+
   if (payload.sources?.length) {
     lines.push('## Sources', '');
     payload.sources.forEach((s, i) => {
@@ -103,7 +114,11 @@ export function researchToMarkdown(payload: {
   return lines.join('\n').trim() + '\n';
 }
 
-export function downloadTextFile(filename: string, content: string, mime = 'text/markdown;charset=utf-8') {
+export function downloadTextFile(
+  filename: string,
+  content: string,
+  mime = 'text/markdown;charset=utf-8'
+) {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
