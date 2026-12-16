@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { artifacts, briefs } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
+import { CountUp } from '@/components/count-up';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,173 +56,196 @@ export default async function HomePage() {
   const topChannel = snapshot.connected ? snapshot.channels[0] ?? null : null;
 
   return (
-    <div className="space-y-8">
-      <header className="flex items-start justify-between gap-4 flex-wrap">
+    <div className="space-y-8 sm:space-y-10">
+      <header
+        className="pal-enter flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4"
+        style={{ animationDelay: '0ms' }}
+      >
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="text-neutral-600 mt-1">Palisson Tech & Media marketing agent.</p>
+          <p className="pal-eyebrow">Studio overview</p>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--pal-ink)] mt-1">
+            Dashboard
+          </h1>
+          <p className="pal-muted mt-1 text-sm sm:text-base">
+            Palisson Tech &amp; Media marketing agent.
+          </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link
-            href="/briefs"
-            className="px-4 py-2 bg-neutral-900 text-white rounded-lg text-sm font-medium hover:bg-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2"
-          >
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Link href="/briefs" className="pal-btn-primary pal-focus w-full sm:w-auto">
             New brief
           </Link>
-          <Link
-            href="/research"
-            className="px-4 py-2 border border-neutral-300 bg-white rounded-lg text-sm font-medium hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2"
-          >
+          <Link href="/research" className="pal-btn-secondary pal-focus w-full sm:w-auto">
             Run research
           </Link>
         </div>
       </header>
 
       <section aria-labelledby="overview-heading" className="space-y-4">
-        <h2 id="overview-heading" className="sr-only">Overview</h2>
+        <h2 id="overview-heading" className="sr-only">
+          Overview
+        </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <article className="md:col-span-2 bg-white border border-neutral-200 rounded-xl p-5 flex flex-col justify-between gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <article
+            className="pal-enter lg:col-span-2 pal-card p-5 sm:p-6 flex flex-col justify-between gap-5"
+            style={{ animationDelay: '60ms' }}
+          >
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div>
-                <h3 className="text-sm font-medium text-neutral-600">Google Analytics</h3>
+                <h3 className="pal-eyebrow">Google Analytics</h3>
                 {snapshot.connected ? (
                   <span
-                    className="inline-flex items-center gap-2 mt-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium"
-                    aria-label="Google Analytics connected (read-only)"
+                    className="inline-flex items-center gap-2 mt-2 px-2.5 py-1 rounded-full bg-[var(--pal-success-bg)] text-[var(--pal-success-text)] text-xs font-semibold"
+                    aria-label="Google Analytics connected, read-only access"
                   >
-                    <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                    <span
+                      aria-hidden="true"
+                      className="pal-live-dot w-1.5 h-1.5 rounded-full bg-[var(--pal-brand)]"
+                    />
                     Connected (read-only)
                   </span>
                 ) : (
-                  <p className="text-lg font-semibold text-neutral-900 mt-1">Not connected</p>
+                  <p className="text-lg font-semibold text-[var(--pal-ink)] mt-1">Not connected</p>
                 )}
               </div>
-              <Link
-                href="/analytics"
-                className="text-sm font-medium text-neutral-900 underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded"
-              >
+              <Link href="/analytics" className="pal-link text-sm pal-focus rounded">
                 {snapshot.connected ? 'View analytics →' : 'Connect in Analytics →'}
               </Link>
             </div>
 
             {snapshot.connected ? (
-              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                <div>
-                  <dt className="text-neutral-500">Sessions (28d)</dt>
-                  <dd className="text-2xl font-semibold text-neutral-900 mt-0.5">
-                    {totalSessions.toLocaleString('en-ZA')}
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="pal-card-muted p-4">
+                  <dt className="text-xs font-medium pal-muted">Sessions (28d)</dt>
+                  <dd className="text-2xl font-semibold text-[var(--pal-ink)] mt-1 tabular-nums">
+                    <CountUp value={totalSessions} />
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-neutral-500">Conversions (28d)</dt>
-                  <dd className="text-2xl font-semibold text-neutral-900 mt-0.5">
-                    {totalConversions.toLocaleString('en-ZA')}
+                <div className="pal-card-muted p-4">
+                  <dt className="text-xs font-medium pal-muted">Conversions (28d)</dt>
+                  <dd className="text-2xl font-semibold text-[var(--pal-ink)] mt-1 tabular-nums">
+                    <CountUp value={totalConversions} />
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-neutral-500">Top channel</dt>
-                  <dd className="text-lg font-semibold text-neutral-900 mt-0.5 truncate">
-                    {topChannel
-                      ? `${topChannel.channel} (${topChannel.sessions.toLocaleString('en-ZA')} sessions)`
-                      : '—'}
+                <div className="pal-card-muted p-4">
+                  <dt className="text-xs font-medium pal-muted">Top channel</dt>
+                  <dd className="text-base font-semibold text-[var(--pal-ink)] mt-1 break-words">
+                    {topChannel ? (
+                      <>
+                        {topChannel.channel} (<CountUp value={topChannel.sessions} /> sessions)
+                      </>
+                    ) : (
+                      '—'
+                    )}
                   </dd>
                 </div>
               </dl>
             ) : (
-              <p className="text-sm text-neutral-600">
+              <p className="text-sm pal-muted">
                 Connect your GA4 property so recommendations and outreach are grounded in live data.
               </p>
             )}
           </article>
 
-          <article className="bg-white border border-neutral-200 rounded-xl p-5 flex flex-col justify-between gap-4">
+          <article
+            className="pal-enter pal-card p-5 sm:p-6 flex flex-col justify-between gap-4"
+            style={{ animationDelay: '120ms' }}
+          >
             <div>
-              <h3 className="text-sm font-medium text-neutral-600">Pending approvals</h3>
-              <p className="text-3xl font-semibold text-neutral-900 mt-1">{pendingApprovals}</p>
-              <p className="text-sm text-neutral-600 mt-1">
+              <h3 className="pal-eyebrow">Pending approvals</h3>
+              <p className="text-4xl font-semibold text-[var(--pal-ink)] mt-2 tabular-nums">
+                <CountUp value={pendingApprovals} />
+              </p>
+              <p className="text-sm pal-muted mt-1">
                 {pendingApprovals === 1 ? 'Outreach draft waiting' : 'Outreach drafts waiting'}
               </p>
             </div>
-            <Link
-              href="/approvals"
-              className="text-sm font-medium text-neutral-900 underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded"
-            >
+            <Link href="/approvals" className="pal-link text-sm pal-focus rounded">
               {pendingApprovals > 0 ? 'Review approvals →' : 'Open approvals →'}
             </Link>
           </article>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <article className="bg-white border border-neutral-200 rounded-xl p-5 flex items-center justify-between gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <article
+            className="pal-enter pal-card p-5 flex items-center justify-between gap-4"
+            style={{ animationDelay: '180ms' }}
+          >
             <div>
-              <h3 className="text-sm font-medium text-neutral-600">Briefs</h3>
-              <p className="text-2xl font-semibold text-neutral-900 mt-1">{briefCount}</p>
+              <h3 className="pal-eyebrow">Briefs</h3>
+              <p className="text-3xl font-semibold text-[var(--pal-ink)] mt-1 tabular-nums">
+                <CountUp value={briefCount} />
+              </p>
             </div>
-            <Link
-              href="/briefs"
-              className="text-sm font-medium text-neutral-900 underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded"
-            >
+            <Link href="/briefs" className="pal-link text-sm pal-focus rounded">
               Manage briefs →
             </Link>
           </article>
 
-          <article className="bg-white border border-neutral-200 rounded-xl p-5 flex items-center justify-between gap-4">
+          <article
+            className="pal-enter pal-card p-5 flex items-center justify-between gap-4"
+            style={{ animationDelay: '220ms' }}
+          >
             <div>
-              <h3 className="text-sm font-medium text-neutral-600">Research documents</h3>
-              <p className="text-2xl font-semibold text-neutral-900 mt-1">{researchCount}</p>
+              <h3 className="pal-eyebrow">Research documents</h3>
+              <p className="text-3xl font-semibold text-[var(--pal-ink)] mt-1 tabular-nums">
+                <CountUp value={researchCount} />
+              </p>
             </div>
-            <Link
-              href="/research"
-              className="text-sm font-medium text-neutral-900 underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded"
-            >
+            <Link href="/research" className="pal-link text-sm pal-focus rounded">
               Open research →
             </Link>
           </article>
         </div>
       </section>
 
-      <section aria-labelledby="recent-briefs-heading" className="space-y-3">
+      <section
+        aria-labelledby="recent-briefs-heading"
+        className="space-y-4 pal-enter"
+        style={{ animationDelay: '260ms' }}
+      >
         <div className="flex items-center justify-between gap-4">
-          <h2 id="recent-briefs-heading" className="text-lg font-semibold">Recent briefs</h2>
-          <Link
-            href="/briefs"
-            className="text-sm font-medium text-neutral-900 underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded"
-          >
-            View all briefs →
+          <h2 id="recent-briefs-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+            Recent briefs
+          </h2>
+          <Link href="/briefs" className="pal-link text-sm pal-focus rounded">
+            View all →
           </Link>
         </div>
 
         {recentBriefs.length === 0 ? (
-          <div className="bg-white border border-neutral-200 rounded-xl p-5">
-            <p className="text-sm text-neutral-600">
+          <div className="pal-card p-6">
+            <p className="text-sm pal-muted">
               No briefs yet.{' '}
-              <Link
-                href="/briefs"
-                className="underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded"
-              >
+              <Link href="/briefs" className="pal-link pal-focus rounded">
                 Create your first brief →
               </Link>
             </p>
           </div>
         ) : (
           <ul className="space-y-3">
-            {recentBriefs.map((b) => {
+            {recentBriefs.map((b, i) => {
               const objective = (b.payload as any)?.objective as string | undefined;
               return (
-                <li key={b.id}>
+                <li
+                  key={b.id}
+                  className="pal-enter"
+                  style={{ animationDelay: `${300 + Math.min(i, 5) * 45}ms` }}
+                >
                   <Link
                     href={`/briefs/${b.id}`}
-                    className="block bg-white border border-neutral-200 rounded-xl p-4 hover:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                    className="pal-card pal-card-interactive block p-4 sm:p-5 pal-focus"
                   >
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="font-medium text-neutral-900">{b.title}</span>
-                      <span className="text-xs uppercase tracking-wide text-neutral-500">{b.status}</span>
+                    <div className="flex items-start justify-between gap-4">
+                      <span className="font-semibold text-[var(--pal-ink)]">{b.title}</span>
+                      <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded pal-badge-draft shrink-0">
+                        {b.status}
+                      </span>
                     </div>
                     {objective && (
-                      <p className="text-sm text-neutral-600 mt-1 line-clamp-2">{objective}</p>
+                      <p className="text-sm pal-muted mt-1.5 line-clamp-2">{objective}</p>
                     )}
-                    <p className="text-xs text-neutral-500 mt-2">
+                    <p className="text-xs pal-muted mt-2.5">
                       Updated{' '}
                       {new Date(b.updatedAt).toLocaleDateString('en-ZA', {
                         day: 'numeric',

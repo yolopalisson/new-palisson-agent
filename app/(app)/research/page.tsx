@@ -1,7 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Loader2 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
+import { StatusLive } from '@/components/status-live';
 import { downloadTextFile, researchToMarkdown, sanitizeFilename } from '@/lib/format';
 
 type BriefOption = { id: string; title: string };
@@ -26,12 +29,12 @@ type ResearchArtifact = {
 function StatusBadge({ status }: { status: string }) {
   const styles =
     status === 'approved'
-      ? 'bg-emerald-50 text-emerald-800'
+      ? 'pal-badge-approved'
       : status === 'rejected'
-        ? 'bg-red-50 text-red-700'
-        : 'bg-neutral-100 text-neutral-700';
+        ? 'pal-badge-rejected'
+        : 'pal-badge-draft';
   return (
-    <span className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-medium ${styles}`}>
+    <span className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-semibold ${styles}`}>
       {status}
     </span>
   );
@@ -46,6 +49,8 @@ export default function ResearchPage() {
   const [loading, setLoading] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
+  const focusTargetRef = useRef<string | null>(null);
 
   async function loadResearch() {
     const res = await fetch('/api/research');
@@ -70,9 +75,17 @@ export default function ResearchPage() {
     loadBriefs();
   }, []);
 
+  useEffect(() => {
+    if (!focusTargetRef.current) return;
+    const el = document.getElementById(`research-${focusTargetRef.current}`);
+    if (el) el.focus();
+    focusTargetRef.current = null;
+  }, [items]);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setStatus('Running competitor research…');
     setLoading(true);
     const res = await fetch('/api/agents/research', {
       method: 'POST',
@@ -87,6 +100,7 @@ export default function ResearchPage() {
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       setError(data.error ?? 'Research failed');
+      setStatus('Research failed');
       return;
     }
     const created = await res.json();
@@ -95,36 +109,56 @@ export default function ResearchPage() {
     setFocus('');
     setBriefId('');
     await loadResearch();
+    setStatus('Research document created.');
   }
 
   async function reviewVariant(artifactId: string, action: 'accept' | 'reject') {
     setError(null);
+    setStatus(action === 'accept' ? 'Accepting research variant…' : 'Rejecting research variant…');
     setActingId(artifactId);
+    focusTargetRef.current = artifactId;
     const res = await fetch(`/api/artifacts/${artifactId}/${action}`, { method: 'POST' });
     setActingId(null);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       setError(data.error ?? `Failed to ${action} variant`);
+      setStatus(`Failed to ${action} variant`);
       return;
     }
     await loadResearch();
+    setStatus(
+      action === 'accept'
+        ? 'Research variant accepted. Other variants were removed.'
+        : 'Research variant rejected.'
+    );
   }
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Competitor research</h1>
-        <p className="text-neutral-600 mt-1">
+      <StatusLive message={status} />
+
+      <header className="pal-enter">
+        <p className="pal-eyebrow">Market intelligence</p>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--pal-ink)] mt-1">
+          Competitor research
+        </h1>
+        <p className="pal-muted mt-1 text-sm sm:text-base">
           Run open-web research and produce a source-cited briefing document.
         </p>
       </header>
 
-      <section aria-labelledby="run-research-heading" className="bg-white border border-neutral-200 rounded-xl p-5">
-        <h2 id="run-research-heading" className="text-lg font-semibold mb-3">New research document</h2>
-        <form onSubmit={onSubmit} className="space-y-4">
+      <section
+        aria-labelledby="run-research-heading"
+        className="pal-card pal-enter p-5 sm:p-6"
+        style={{ animationDelay: '60ms' }}
+      >
+        <h2 id="run-research-heading" className="text-lg font-semibold text-[var(--pal-ink)] mb-4">
+          New research document
+        </h2>
+        <form onSubmit={onSubmit} aria-busy={loading} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="competitor" className="block text-sm font-medium text-neutral-800 mb-1">
+              <label htmlFor="competitor" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
                 Competitor name
               </label>
               <input
@@ -134,12 +168,12 @@ export default function ResearchPage() {
                 value={competitor}
                 onChange={(e) => setCompetitor(e.target.value)}
                 placeholder="e.g. Local web studio or agency name"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                className="pal-input"
               />
             </div>
 
             <div>
-              <label htmlFor="focus" className="block text-sm font-medium text-neutral-800 mb-1">
+              <label htmlFor="focus" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
                 Focus area (optional)
               </label>
               <input
@@ -148,20 +182,20 @@ export default function ResearchPage() {
                 value={focus}
                 onChange={(e) => setFocus(e.target.value)}
                 placeholder="e.g. pricing, e-commerce offerings, SEO positioning"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                className="pal-input"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="brief" className="block text-sm font-medium text-neutral-800 mb-1">
+            <label htmlFor="brief" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
               Link to a brief (optional)
             </label>
             <select
               id="brief"
               value={briefId}
               onChange={(e) => setBriefId(e.target.value)}
-              className="w-full max-w-md px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              className="pal-input sm:max-w-md"
             >
               <option value="">None</option>
               {briefs.map((b) => (
@@ -172,162 +206,196 @@ export default function ResearchPage() {
             </select>
           </div>
 
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {error && (
+            <p
+              role="alert"
+              className="text-sm text-[var(--pal-danger-text)] bg-[var(--pal-danger-bg)] border border-red-200 rounded-lg px-3 py-2"
+            >
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={loading}
-            className="px-4 py-2 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2"
+            className="w-full sm:w-auto pal-btn-primary pal-focus"
           >
-            {loading ? 'Researching…' : 'Run research'}
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                Researching…
+              </>
+            ) : (
+              'Run research'
+            )}
           </button>
         </form>
       </section>
 
       <section aria-labelledby="documents-heading" className="space-y-4">
-        <h2 id="documents-heading" className="text-lg font-semibold">Research documents</h2>
+        <h2 id="documents-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+          Research documents
+        </h2>
 
         {items.length === 0 ? (
-          <p className="text-sm text-neutral-500">No research documents yet.</p>
+          <div className="pal-card p-6">
+            <p className="text-sm pal-muted">No research documents yet.</p>
+          </div>
         ) : (
-          items.map((item) => {
-            const p = item.payload ?? {};
-            const markdown = researchToMarkdown(p);
-            const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
+          <AnimatePresence initial={false} mode="popLayout">
+            {items.map((item) => {
+              const p = item.payload ?? {};
+              const markdown = researchToMarkdown(p);
+              const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
 
-            return (
-              <article
-                key={item.id}
-                className={`bg-white border border-neutral-200 rounded-xl p-5 space-y-4 ${item.status === 'rejected' ? 'opacity-60' : ''}`}
-              >
-                <header className="border-b border-neutral-100 pb-3 flex items-start justify-between gap-3 flex-wrap">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <StatusBadge status={item.status} />
-                      <h3 className="text-xl font-semibold">{p.title ?? p.competitor ?? 'Research document'}</h3>
+              return (
+                <motion.article
+                  key={item.id}
+                  layout
+                  id={`research-${item.id}`}
+                  tabIndex={-1}
+                  aria-label={`Research document variant, status ${item.status}`}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
+                  transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}
+                  className={`rounded-xl p-4 sm:p-6 space-y-4 border focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pal-ring)] ${
+                    item.status === 'rejected' ? 'pal-card-muted' : 'pal-card'
+                  }`}
+                >
+                  <header className="border-b border-[var(--pal-border)] pb-4 flex flex-col gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <StatusBadge status={item.status} />
+                        <h3 className="text-lg sm:text-xl font-semibold text-[var(--pal-ink)]">
+                          {p.title ?? p.competitor ?? 'Research document'}
+                        </h3>
+                      </div>
+                      <p className="text-xs pal-muted mt-1">
+                        Generated {new Date(item.createdAt).toLocaleString()}
+                      </p>
                     </div>
-                    <p className="text-xs text-neutral-500 mt-1">
-                      Generated {new Date(item.createdAt).toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {item.status === 'draft' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => reviewVariant(item.id, 'accept')}
-                          disabled={actingId === item.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white rounded-lg text-xs font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
-                        >
-                          {actingId === item.id ? 'Working…' : 'Accept variant'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => reviewVariant(item.id, 'reject')}
-                          disabled={actingId === item.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
-                        >
-                          Reject
-                        </button>
-                      </>
-                    )}
-                    <CopyButton text={markdown} label="Copy Markdown" copiedLabel="Copied Markdown" />
-                    <button
-                      type="button"
-                      onClick={() => downloadTextFile(filename, markdown)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium text-neutral-800 hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
-                    >
-                      Download .md
-                    </button>
-                  </div>
-                </header>
 
-                {p.overview && (
-                  <div>
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Overview</h4>
-                    <p className="text-sm text-neutral-800 mt-1">{p.overview}</p>
-                  </div>
-                )}
-
-                {p.positioning && (
-                  <div>
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Positioning</h4>
-                    <p className="text-sm text-neutral-800 mt-1">{p.positioning}</p>
-                  </div>
-                )}
-
-                {p.offerings && p.offerings.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Offerings</h4>
-                    <ul className="list-disc pl-5 text-sm mt-1 space-y-1">
-                      {p.offerings.map((o, i) => (
-                        <li key={i}>
-                          <span className="font-medium">{o.name}:</span> {o.description}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {p.strengths && p.strengths.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Strengths</h4>
-                    <ul className="list-disc pl-5 text-sm mt-1 space-y-1">
-                      {p.strengths.map((s, i) => (
-                        <li key={i}>{s}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {p.opportunitiesForPalisson && p.opportunitiesForPalisson.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-                      Opportunities for Palisson Tech & Media
-                    </h4>
-                    <ul className="list-disc pl-5 text-sm mt-1 space-y-1">
-                      {p.opportunitiesForPalisson.map((o, i) => (
-                        <li key={i}>{o}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {p.recommendedActions && p.recommendedActions.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">
-                      Recommended actions
-                    </h4>
-                    <ul className="list-disc pl-5 text-sm mt-1 space-y-1">
-                      {p.recommendedActions.map((o, i) => (
-                        <li key={i}>{o}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {p.sources && p.sources.length > 0 && (
-                  <div className="border-t border-neutral-100 pt-3">
-                    <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Sources</h4>
-                    <ol className="list-decimal pl-5 text-sm mt-1 space-y-1">
-                      {p.sources.map((s, i) => (
-                        <li key={i}>
-                          <a
-                            href={s.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-neutral-900 underline hover:no-underline focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded"
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                      {item.status === 'draft' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => reviewVariant(item.id, 'accept')}
+                            disabled={actingId === item.id}
+                            className="pal-btn-compact pal-btn-primary pal-focus w-full sm:w-auto"
                           >
-                            {s.title || s.url}
-                          </a>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
-              </article>
-            );
-          })
+                            {actingId === item.id ? 'Working…' : 'Accept variant'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => reviewVariant(item.id, 'reject')}
+                            disabled={actingId === item.id}
+                            className="pal-btn-compact pal-btn-secondary pal-focus w-full sm:w-auto"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+                      <CopyButton text={markdown} label="Copy Markdown" copiedLabel="Copied Markdown" />
+                      <button
+                        type="button"
+                        onClick={() => downloadTextFile(filename, markdown)}
+                        className="pal-btn-compact pal-btn-secondary pal-focus w-full sm:w-auto"
+                      >
+                        Download .md
+                      </button>
+                    </div>
+                  </header>
+
+                  {p.overview && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">Overview</h4>
+                      <p className="text-sm text-[var(--pal-ink)] mt-1 leading-relaxed">{p.overview}</p>
+                    </div>
+                  )}
+
+                  {p.positioning && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">Positioning</h4>
+                      <p className="text-sm text-[var(--pal-ink)] mt-1 leading-relaxed">{p.positioning}</p>
+                    </div>
+                  )}
+
+                  {p.offerings && p.offerings.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">Offerings</h4>
+                      <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
+                        {p.offerings.map((o, i) => (
+                          <li key={i}>
+                            <span className="font-semibold">{o.name}:</span> {o.description}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {p.strengths && p.strengths.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">Strengths</h4>
+                      <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
+                        {p.strengths.map((s, i) => (
+                          <li key={i}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {p.opportunitiesForPalisson && p.opportunitiesForPalisson.length > 0 && (
+                    <div className="bg-[var(--pal-brand-soft)] border border-[#bfe0d8] rounded-lg p-4">
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--pal-brand-ink)]">
+                        Opportunities for Palisson Tech &amp; Media
+                      </h4>
+                      <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-brand-ink)]">
+                        {p.opportunitiesForPalisson.map((o, i) => (
+                          <li key={i}>{o}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {p.recommendedActions && p.recommendedActions.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                        Recommended actions
+                      </h4>
+                      <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
+                        {p.recommendedActions.map((o, i) => (
+                          <li key={i}>{o}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {p.sources && p.sources.length > 0 && (
+                    <div className="border-t border-[var(--pal-border)] pt-4">
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">Sources</h4>
+                      <ol className="list-decimal pl-5 text-sm mt-1.5 space-y-1.5">
+                        {p.sources.map((s, i) => (
+                          <li key={i} className="break-words">
+                            <a
+                              href={s.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="pal-link pal-focus rounded break-words"
+                            >
+                              {s.title || s.url}
+                              <span className="sr-only"> (opens in new tab)</span>
+                            </a>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </motion.article>
+              );
+            })}
+          </AnimatePresence>
         )}
       </section>
     </div>

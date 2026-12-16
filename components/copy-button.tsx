@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Check, Copy } from 'lucide-react';
 
 type Props = {
@@ -17,7 +18,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
       return true;
     }
   } catch {
-    // fall through to legacy fallback
+    // fall through
   }
   try {
     const ta = document.createElement('textarea');
@@ -51,24 +52,34 @@ export function CopyButton({
     timer.current = setTimeout(() => setState('idle'), 2000);
   }
 
-  const base =
-    'inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1';
-
   return (
     <span className="inline-flex items-center gap-2">
       <button
         type="button"
         onClick={onCopy}
         aria-label={label}
-        className={`${base} ${className}`}
+        className={`pal-btn-compact pal-btn-secondary pal-focus ${className}`}
       >
-        {state === 'copied' ? (
-          <Check aria-hidden="true" className="w-3.5 h-3.5" />
-        ) : (
-          <Copy aria-hidden="true" className="w-3.5 h-3.5" />
-        )}
+        <AnimatePresence initial={false} mode="wait">
+          <motion.span
+            key={state === 'copied' ? 'check' : 'copy'}
+            initial={{ scale: 0.7, opacity: 0, rotate: -8 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            exit={{ scale: 0.7, opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="inline-flex"
+            aria-hidden="true"
+          >
+            {state === 'copied' ? (
+              <Check className="w-3.5 h-3.5 text-[var(--pal-brand)]" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+          </motion.span>
+        </AnimatePresence>
         <span>{state === 'copied' ? copiedLabel : label}</span>
       </button>
+
       <span role="status" aria-live="polite" className="sr-only">
         {state === 'copied'
           ? 'Copied to clipboard'
@@ -76,8 +87,9 @@ export function CopyButton({
             ? 'Copy failed. Select the text and copy manually.'
             : ''}
       </span>
+
       {state === 'error' && (
-        <span className="text-xs text-red-700">Copy failed</span>
+        <span className="text-xs text-[var(--pal-danger-text)]">Copy failed</span>
       )}
     </span>
   );

@@ -1,8 +1,12 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useState, use, useRef } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
+import { Loader2 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
+import { StatusLive } from '@/components/status-live';
+import { Skeleton } from '@/components/skeleton';
 import { condensedBriefToText, outreachToText } from '@/lib/format';
 
 type Artifact = {
@@ -22,12 +26,12 @@ type Detail = {
 function StatusBadge({ status }: { status: string }) {
   const styles =
     status === 'approved'
-      ? 'bg-emerald-50 text-emerald-800'
+      ? 'pal-badge-approved'
       : status === 'rejected'
-        ? 'bg-red-50 text-red-700'
-        : 'bg-neutral-100 text-neutral-700';
+        ? 'pal-badge-rejected'
+        : 'pal-badge-draft';
   return (
-    <span className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-medium ${styles}`}>
+    <span className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-semibold ${styles}`}>
       {status}
     </span>
   );
@@ -39,6 +43,8 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
   const [busy, setBusy] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
+  const focusTargetRef = useRef<string | null>(null);
 
   const [to, setTo] = useState('');
   const [recipientName, setRecipientName] = useState('');
@@ -49,21 +55,37 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
     if (res.ok) setData(await res.json());
   }
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    load();
+  }, [id]);
+
+  useEffect(() => {
+    if (!focusTargetRef.current) return;
+    const el = document.getElementById(`artifact-${focusTargetRef.current}`);
+    if (el) el.focus();
+    focusTargetRef.current = null;
+  }, [data]);
 
   async function runCondense() {
-    setError(null); setBusy('condense');
+    setError(null);
+    setStatus('Condensing brief…');
+    setBusy('condense');
     const res = await fetch(`/api/briefs/${id}/condense`, { method: 'POST' });
     setBusy(null);
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      setError(d.error ?? 'Condense failed'); return;
+      setError(d.error ?? 'Condense failed');
+      setStatus('Condense failed');
+      return;
     }
     await load();
+    setStatus('Brief condensed. New draft variant added.');
   }
 
   async function runRecommend() {
-    setError(null); setBusy('recommend');
+    setError(null);
+    setStatus('Generating recommendations…');
+    setBusy('recommend');
     const res = await fetch('/api/agents/recommend', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -72,14 +94,19 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
     setBusy(null);
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      setError(d.error ?? 'Recommendation failed'); return;
+      setError(d.error ?? 'Recommendation failed');
+      setStatus('Recommendation failed');
+      return;
     }
     await load();
+    setStatus('Recommendations updated. New draft variant added.');
   }
 
   async function runOutreach(e: React.FormEvent) {
     e.preventDefault();
-    setError(null); setBusy('outreach');
+    setError(null);
+    setStatus('Drafting outreach email…');
+    setBusy('outreach');
     const res = await fetch('/api/agents/outreach', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -88,26 +115,70 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
     setBusy(null);
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      setError(d.error ?? 'Outreach draft failed'); return;
+      setError(d.error ?? 'Outreach draft failed');
+      setStatus('Outreach draft failed');
+      return;
     }
-    setTo(''); setRecipientName(''); setNotes('');
+    setTo('');
+    setRecipientName('');
+    setNotes('');
     await load();
+    setStatus('Outreach draft created. It is waiting in Approvals.');
   }
 
   async function reviewVariant(artifactId: string, action: 'accept' | 'reject') {
     setError(null);
+    setStatus(action === 'accept' ? 'Accepting variant…' : 'Rejecting variant…');
     setActingId(artifactId);
+    focusTargetRef.current = artifactId;
     const res = await fetch(`/api/artifacts/${artifactId}/${action}`, { method: 'POST' });
     setActingId(null);
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
       setError(d.error ?? `Failed to ${action} variant`);
+      setStatus(`Failed to ${action} variant`);
       return;
     }
     await load();
+    setStatus(
+      action === 'accept'
+        ? 'Variant accepted. Other variants in this group were removed.'
+        : 'Variant rejected.'
+    );
   }
 
-  if (!data) return <p className="text-neutral-500">Loading…</p>;
+  if (!data) {
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <span className="sr-only" role="status">
+          Loading brief…
+        </span>
+        <Skeleton className="h-4 w-24" />
+        <div className="flex flex-col sm:flex-row gap-4 justify-between">
+          <div className="space-y-3 w-full max-w-xl">
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-36" />
+            <Skeleton className="h-10 w-44" />
+          </div>
+        </div>
+        <div className="pal-card p-6 space-y-4">
+          <Skeleton className="h-5 w-32" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const { brief, artifacts } = data;
   const condensed = artifacts.filter((a) => a.type === 'condensed_brief');
   const recommendations = artifacts.filter((a) => a.type === 'recommendation');
@@ -115,194 +186,151 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="space-y-8">
+      <StatusLive message={status} />
+
       <div>
-        <Link href="/briefs" className="text-sm text-neutral-600 hover:text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded">
+        <Link
+          href="/briefs"
+          className="inline-flex items-center min-h-8 text-sm font-medium text-[var(--pal-muted)] hover:text-[var(--pal-ink)] pal-focus rounded"
+        >
           ← All briefs
         </Link>
       </div>
 
-      <header className="flex items-start justify-between gap-4 flex-wrap">
+      <header className="pal-enter flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{brief.title}</h1>
-          <p className="text-sm text-neutral-500 mt-1">Status: {brief.status}</p>
+          <p className="pal-eyebrow">Brief</p>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--pal-ink)] mt-1">
+            {brief.title}
+          </h1>
+          <p className="text-sm pal-muted mt-1">Status: {brief.status}</p>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={runCondense}
             disabled={!!busy}
-            className="px-4 py-2 bg-neutral-900 text-white rounded-lg font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2"
+            aria-busy={busy === 'condense'}
+            className="w-full sm:w-auto pal-btn-primary pal-focus"
           >
-            {busy === 'condense' ? 'Condensing…' : 'Condense brief'}
+            {busy === 'condense' ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                Condensing…
+              </>
+            ) : (
+              'Condense brief'
+            )}
           </button>
           <button
             type="button"
             onClick={runRecommend}
             disabled={!!busy}
-            className="px-4 py-2 border border-neutral-300 bg-white rounded-lg font-medium hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+            aria-busy={busy === 'recommend'}
+            className="w-full sm:w-auto pal-btn-secondary pal-focus"
           >
-            {busy === 'recommend' ? 'Thinking…' : 'Suggest next actions'}
+            {busy === 'recommend' ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                Thinking…
+              </>
+            ) : (
+              'Suggest next actions'
+            )}
           </button>
         </div>
       </header>
 
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="text-sm text-[var(--pal-danger-text)] bg-[var(--pal-danger-bg)] border border-red-200 rounded-lg px-3 py-2"
+        >
+          {error}
+        </p>
+      )}
 
-      <section aria-labelledby="details-heading" className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-        <h2 id="details-heading" className="text-lg font-semibold">Brief details</h2>
+      <section
+        aria-labelledby="details-heading"
+        className="pal-card pal-enter p-5 sm:p-6 space-y-4"
+        style={{ animationDelay: '60ms' }}
+      >
+        <h2 id="details-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+          Brief details
+        </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div><dt className="text-neutral-500">Objective</dt><dd className="mt-0.5">{brief.payload.objective}</dd></div>
-          <div><dt className="text-neutral-500">Audience</dt><dd className="mt-0.5">{brief.payload.audience}</dd></div>
-          <div><dt className="text-neutral-500">KPI</dt><dd className="mt-0.5">{brief.payload.kpi}</dd></div>
-          <div><dt className="text-neutral-500">Deadline</dt><dd className="mt-0.5">{brief.payload.deadline ?? '—'}</dd></div>
-          <div><dt className="text-neutral-500">Channels</dt><dd className="mt-0.5">{(brief.payload.channels ?? []).join(', ') || '—'}</dd></div>
-          <div><dt className="text-neutral-500">Constraints</dt><dd className="mt-0.5">{(brief.payload.constraints ?? []).join('; ') || '—'}</dd></div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Objective</dt>
+            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.objective}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Audience</dt>
+            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.audience}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">KPI</dt>
+            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.kpi}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Deadline</dt>
+            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.deadline ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Channels</dt>
+            <dd className="mt-1 text-[var(--pal-ink)]">
+              {(brief.payload.channels ?? []).join(', ') || '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Constraints</dt>
+            <dd className="mt-1 text-[var(--pal-ink)]">
+              {(brief.payload.constraints ?? []).join('; ') || '—'}
+            </dd>
+          </div>
         </dl>
       </section>
 
       <section aria-labelledby="recommend-heading" className="space-y-3">
-        <h2 id="recommend-heading" className="text-lg font-semibold">Recommended next actions</h2>
+        <h2 id="recommend-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+          Recommended next actions
+        </h2>
+
         {recommendations.length === 0 && (
-          <p className="text-sm text-neutral-500">None yet. Click “Suggest next actions”.</p>
-        )}
-        {recommendations.map((a) => (
-          <article
-            key={a.id}
-            className={`bg-white border border-neutral-200 rounded-xl p-5 space-y-3 ${a.status === 'rejected' ? 'opacity-60' : ''}`}
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2">
-                <StatusBadge status={a.status} />
-                <span className="text-xs text-neutral-500">{new Date(a.createdAt).toLocaleString()}</span>
-              </div>
-              {a.status === 'draft' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => reviewVariant(a.id, 'accept')}
-                    disabled={actingId === a.id}
-                    className="px-3 py-1.5 bg-neutral-900 text-white rounded-lg text-xs font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
-                  >
-                    {actingId === a.id ? 'Working…' : 'Accept variant'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => reviewVariant(a.id, 'reject')}
-                    disabled={actingId === a.id}
-                    className="px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
-                  >
-                    Reject
-                  </button>
-                </div>
-              )}
-            </div>
-            <p className="text-sm text-neutral-700">{a.payload.summary}</p>
-            <ul className="space-y-2">
-              {(a.payload.actions ?? []).map((act: any, i: number) => (
-                <li key={i} className="border-t border-neutral-100 pt-2 text-sm">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium">{act.title}</span>
-                    <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded bg-neutral-100 text-neutral-700">{act.priority}</span>
-                    <span className="text-xs text-neutral-500">{act.actionType}</span>
-                  </div>
-                  <p className="text-neutral-600 mt-1">{act.rationale}</p>
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
-      </section>
-
-      <section aria-labelledby="outreach-heading" className="space-y-4">
-        <h2 id="outreach-heading" className="text-lg font-semibold">Draft outreach</h2>
-
-        <form onSubmit={runOutreach} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="to" className="block text-sm font-medium text-neutral-800 mb-1">Recipient email</label>
-              <input
-                id="to"
-                type="email"
-                required
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900"
-              />
-            </div>
-            <div>
-              <label htmlFor="rname" className="block text-sm font-medium text-neutral-800 mb-1">Recipient name (optional)</label>
-              <input
-                id="rname"
-                type="text"
-                value={recipientName}
-                onChange={(e) => setRecipientName(e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900"
-              />
-            </div>
+          <div className="pal-card p-5">
+            <p className="text-sm pal-muted">None yet. Click “Suggest next actions”.</p>
           </div>
-          <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-neutral-800 mb-1">Context / notes (optional)</label>
-            <textarea
-              id="notes"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={!!busy}
-            className="px-4 py-2 border border-neutral-300 bg-white rounded-lg font-medium hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900"
-          >
-            {busy === 'outreach' ? 'Drafting…' : 'Draft outreach'}
-          </button>
-          <p className="text-xs text-neutral-500">
-            Drafts are not sent automatically. Approve them on the <Link href="/approvals" className="underline">Approvals</Link> page.
-          </p>
-        </form>
-
-        {outreach.length === 0 ? (
-          <p className="text-sm text-neutral-500">No outreach drafts yet.</p>
-        ) : (
-          outreach.map((a) => (
-            <article key={a.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-sm font-medium">{a.payload.subject}</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs uppercase tracking-wide text-neutral-500">{a.status}</span>
-                  <CopyButton text={outreachToText(a.payload)} label="Copy email" copiedLabel="Copied email" />
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500">To: {a.payload.to}</p>
-              <pre className="text-sm whitespace-pre-wrap font-sans text-neutral-800">{a.payload.body}</pre>
-              <p className="text-xs text-neutral-500">Why: {a.payload.rationale}</p>
-            </article>
-          ))
         )}
-      </section>
 
-      <section aria-labelledby="condensed-heading" className="space-y-3">
-        <h2 id="condensed-heading" className="text-lg font-semibold">Condensed versions</h2>
-        {condensed.length === 0 && <p className="text-sm text-neutral-500">None yet.</p>}
-        {condensed.map((a) => (
-          <article
-            key={a.id}
-            className={`bg-white border border-neutral-200 rounded-xl p-5 space-y-2 ${a.status === 'rejected' ? 'opacity-60' : ''}`}
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2">
-                <StatusBadge status={a.status} />
-                <span className="text-xs text-neutral-500">{new Date(a.createdAt).toLocaleString()}</span>
-              </div>
-              <div className="flex items-center gap-2">
+        <AnimatePresence initial={false} mode="popLayout">
+          {recommendations.map((a) => (
+            <motion.article
+              key={a.id}
+              layout
+              id={`artifact-${a.id}`}
+              tabIndex={-1}
+              aria-label={`Recommendation variant, status ${a.status}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
+              transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+              className={`rounded-xl p-4 sm:p-5 space-y-3 border focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pal-ring)] ${
+                a.status === 'rejected' ? 'pal-card-muted' : 'pal-card'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <StatusBadge status={a.status} />
+                  <span className="text-xs pal-muted">
+                    {new Date(a.createdAt).toLocaleString()}
+                  </span>
+                </div>
                 {a.status === 'draft' && (
-                  <>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => reviewVariant(a.id, 'accept')}
                       disabled={actingId === a.id}
-                      className="px-3 py-1.5 bg-neutral-900 text-white rounded-lg text-xs font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                      className="pal-btn-compact pal-btn-primary pal-focus"
                     >
                       {actingId === a.id ? 'Working…' : 'Accept variant'}
                     </button>
@@ -310,25 +338,218 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                       type="button"
                       onClick={() => reviewVariant(a.id, 'reject')}
                       disabled={actingId === a.id}
-                      className="px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                      className="pal-btn-compact pal-btn-secondary pal-focus"
                     >
                       Reject
                     </button>
-                  </>
+                  </div>
                 )}
-                <CopyButton text={condensedBriefToText(a.payload)} label="Copy summary" copiedLabel="Copied summary" />
               </div>
-            </div>
-            <p className="text-sm">{a.payload.summary}</p>
-            <div>
-              <h3 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Key points</h3>
-              <ul className="list-disc pl-5 text-sm mt-1 space-y-1">
-                {(a.payload.keyPoints ?? []).map((p: string, i: number) => <li key={i}>{p}</li>)}
+              <p className="text-sm text-[var(--pal-ink)]">{a.payload.summary}</p>
+              <ul className="space-y-2">
+                {(a.payload.actions ?? []).map((act: any, i: number) => (
+                  <li key={i} className="border-t border-[var(--pal-border)] pt-2.5 text-sm">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-[var(--pal-ink)]">{act.title}</span>
+                      <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded bg-[var(--pal-neutral-soft)] text-[#334155]">
+                        {act.priority}
+                      </span>
+                      <span className="text-xs pal-muted">{act.actionType}</span>
+                    </div>
+                    <p className="pal-muted mt-1">{act.rationale}</p>
+                  </li>
+                ))}
               </ul>
+            </motion.article>
+          ))}
+        </AnimatePresence>
+      </section>
+
+      <section aria-labelledby="outreach-heading" className="space-y-4">
+        <h2 id="outreach-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+          Draft outreach
+        </h2>
+
+        <form
+          onSubmit={runOutreach}
+          aria-busy={busy === 'outreach'}
+          className="pal-card p-5 sm:p-6 space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="to" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
+                Recipient email
+              </label>
+              <input
+                id="to"
+                type="email"
+                required
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                className="pal-input"
+              />
             </div>
-            <p className="text-sm"><span className="text-neutral-500">Recommended focus:</span> {a.payload.recommendedFocus}</p>
-          </article>
-        ))}
+            <div>
+              <label htmlFor="rname" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
+                Recipient name (optional)
+              </label>
+              <input
+                id="rname"
+                type="text"
+                value={recipientName}
+                onChange={(e) => setRecipientName(e.target.value)}
+                className="pal-input"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="notes" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
+              Context / notes (optional)
+            </label>
+            <textarea
+              id="notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="pal-input"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!!busy}
+            className="w-full sm:w-auto pal-btn-secondary pal-focus"
+          >
+            {busy === 'outreach' ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                Drafting…
+              </>
+            ) : (
+              'Draft outreach'
+            )}
+          </button>
+          <p className="text-xs pal-muted">
+            Drafts are not sent automatically. Approve them on the{' '}
+            <Link href="/approvals" className="pal-link">
+              Approvals
+            </Link>{' '}
+            page.
+          </p>
+        </form>
+
+        {outreach.length === 0 ? (
+          <p className="text-sm pal-muted">No outreach drafts yet.</p>
+        ) : (
+          <AnimatePresence initial={false}>
+            {outreach.map((a) => (
+              <motion.article
+                key={a.id}
+                layout
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97 }}
+                transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+                className="pal-card p-5 space-y-3"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <span className="text-sm font-semibold text-[var(--pal-ink)]">
+                    {a.payload.subject}
+                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <StatusBadge status={a.status} />
+                    <CopyButton
+                      text={outreachToText(a.payload)}
+                      label="Copy email"
+                      copiedLabel="Copied email"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs pal-muted">To: {a.payload.to}</p>
+                <pre className="text-sm whitespace-pre-wrap break-words font-sans text-[var(--pal-ink)] bg-[var(--pal-paper)] border border-[var(--pal-border)] rounded-lg p-3.5">
+                  {a.payload.body}
+                </pre>
+                <p className="text-xs pal-muted">Why: {a.payload.rationale}</p>
+              </motion.article>
+            ))}
+          </AnimatePresence>
+        )}
+      </section>
+
+      <section aria-labelledby="condensed-heading" className="space-y-3">
+        <h2 id="condensed-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+          Condensed versions
+        </h2>
+        {condensed.length === 0 && <p className="text-sm pal-muted">None yet.</p>}
+
+        <AnimatePresence initial={false} mode="popLayout">
+          {condensed.map((a) => (
+            <motion.article
+              key={a.id}
+              layout
+              id={`artifact-${a.id}`}
+              tabIndex={-1}
+              aria-label={`Condensed brief variant, status ${a.status}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
+              transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+              className={`rounded-xl p-4 sm:p-5 space-y-3 border focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pal-ring)] ${
+                a.status === 'rejected' ? 'pal-card-muted' : 'pal-card'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <StatusBadge status={a.status} />
+                  <span className="text-xs pal-muted">
+                    {new Date(a.createdAt).toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {a.status === 'draft' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => reviewVariant(a.id, 'accept')}
+                        disabled={actingId === a.id}
+                        className="pal-btn-compact pal-btn-primary pal-focus"
+                      >
+                        {actingId === a.id ? 'Working…' : 'Accept variant'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => reviewVariant(a.id, 'reject')}
+                        disabled={actingId === a.id}
+                        className="pal-btn-compact pal-btn-secondary pal-focus"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+                  <CopyButton
+                    text={condensedBriefToText(a.payload)}
+                    label="Copy summary"
+                    copiedLabel="Copied summary"
+                  />
+                </div>
+              </div>
+              <p className="text-sm text-[var(--pal-ink)]">{a.payload.summary}</p>
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                  Key points
+                </h3>
+                <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
+                  {(a.payload.keyPoints ?? []).map((p: string, i: number) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+              <p className="text-sm text-[var(--pal-ink)]">
+                <span className="pal-muted font-medium">Recommended focus:</span>{' '}
+                {a.payload.recommendedFocus}
+              </p>
+            </motion.article>
+          ))}
+        </AnimatePresence>
       </section>
     </div>
   );
