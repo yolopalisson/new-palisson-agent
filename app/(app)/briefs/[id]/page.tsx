@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
 import { StatusLive } from '@/components/status-live';
 import { Skeleton } from '@/components/skeleton';
+import { DeleteBriefButton } from '@/components/delete-brief-button';
 import { condensedBriefToText, outreachToText } from '@/lib/format';
 
 type Artifact = {
@@ -130,9 +131,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
 
   async function reviewVariant(artifactId: string, action: 'accept' | 'reject') {
     setError(null);
-    setStatus(
-      action === 'accept' ? 'Accepting variant…' : 'Rejecting variant…'
-    );
+    setStatus(action === 'accept' ? 'Accepting variant…' : 'Rejecting variant…');
     setActingId(artifactId);
     focusTargetRef.current = artifactId;
     const res = await fetch(`/api/artifacts/${artifactId}/${action}`, {
@@ -244,6 +243,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               'Suggest next actions'
             )}
           </button>
+          <DeleteBriefButton briefId={brief.id} briefTitle={brief.title} />
         </div>
       </header>
 

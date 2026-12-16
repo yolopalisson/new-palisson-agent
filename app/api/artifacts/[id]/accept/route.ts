@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { artifacts } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
@@ -14,11 +14,16 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!artifact) return NextResponse.json({ error: 'Artifact not found' }, { status: 404 });
   if (artifact.userId !== USER_ID) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (!VARIANT_TYPES.has(artifact.type)) {
-    return NextResponse.json({ error: 'This artifact type does not support variant approval' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'This artifact type does not support variant approval' },
+      { status: 400 }
+    );
   }
   if (artifact.type !== 'research' && !artifact.briefId) {
     return NextResponse.json({ error: 'Brief-scoped artifact is missing briefId' }, { status: 400 });
   }
+
+  const payload = (artifact.payload ?? {}) as any;
 
   const [updated] = await db
     .update(artifacts)
@@ -26,17 +31,45 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     .where(eq(artifacts.id, id))
     .returning();
 
-  const scope =
-    artifact.type === 'research'
-      ? and(eq(artifacts.userId, USER_ID), eq(artifacts.type, 'research'), ne(artifacts.id, id))
-      : and(
+  let removed: { id: string }[] = [];
+
+  if (artifact.type === 'research') {
+    const competitor = String(payload.competitor ?? '').trim().toLowerCase();
+    const title = String(payload.title ?? '').trim().toLowerCase();
+    const groupKey = competitor || title;
+
+    if (groupKey) {
+      const competitorKey = sql<string>`lower(trim(coalesce(${artifacts.payload}->>'competitor', '')))`;
+      const titleKey = sql<string>`lower(trim(coalesce(${artifacts.payload}->>'title', '')))`;
+      const matchGroup = competitor
+        ? sql`${competitorKey} = ${competitor}`
+        : sql`${titleKey} = ${title}`;
+
+      removed = await db
+        .delete(artifacts)
+        .where(
+          and(
+            eq(artifacts.userId, USER_ID),
+            eq(artifacts.type, 'research'),
+            matchGroup,
+            ne(artifacts.id, id)
+          )
+        )
+        .returning({ id: artifacts.id });
+    }
+  } else {
+    removed = await db
+      .delete(artifacts)
+      .where(
+        and(
           eq(artifacts.userId, USER_ID),
           eq(artifacts.type, artifact.type),
           eq(artifacts.briefId, artifact.briefId!),
           ne(artifacts.id, id)
-        );
-
-  const removed = await db.delete(artifacts).where(scope).returning({ id: artifacts.id });
+        )
+      )
+      .returning({ id: artifacts.id });
+  }
 
   await writeAudit({
     userId: USER_ID,
@@ -44,7 +77,14 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     action: 'accept_variant',
     targetType: 'artifact',
     targetId: id,
-    metadata: { type: artifact.type, removedCount: removed.length },
+    metadata: {
+      type: artifact.type,
+      removedCount: removed.length,
+      group:
+        artifact.type === 'research'
+          ? String(payload.competitor ?? payload.title ?? '').trim()
+          : artifact.briefId,
+    },
   });
 
   return NextResponse.json({ artifact: updated, removedCount: removed.length });

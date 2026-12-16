@@ -11,6 +11,7 @@ import {
 } from '@/lib/ga4/queries';
 import { CountUp } from '@/components/count-up';
 import { StatusLive } from '@/components/status-live';
+import { DisconnectGa4Button } from '@/components/disconnect-ga4-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -108,16 +109,19 @@ export default async function AnalyticsPage({
           </p>
         </div>
 
-        <span
-          className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-[var(--pal-success-bg)] text-[var(--pal-success-text)] text-xs sm:text-sm font-semibold"
-          aria-label="Google Analytics connected, read-only access"
-        >
+        <div className="flex items-center gap-2 flex-wrap self-start">
           <span
-            aria-hidden="true"
-            className="pal-live-dot w-2 h-2 rounded-full bg-[var(--pal-brand)]"
-          />
-          Connected (read-only)
-        </span>
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--pal-success-bg)] text-[var(--pal-success-text)] text-xs sm:text-sm font-semibold"
+            aria-label="Google Analytics connected, read-only access"
+          >
+            <span
+              aria-hidden="true"
+              className="pal-live-dot w-2 h-2 rounded-full bg-[var(--pal-brand)]"
+            />
+            Connected (read-only)
+          </span>
+          <DisconnectGa4Button />
+        </div>
       </header>
 
       {sp.connected && !err && (

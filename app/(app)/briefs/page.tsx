@@ -18,11 +18,18 @@ export default function BriefsPage() {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
 
   async function load() {
     const res = await fetch('/api/briefs');
-    if (res.ok) setBriefs(await res.json());
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setListError(data.error ?? 'Failed to load briefs');
+      return;
+    }
+    setListError(null);
+    setBriefs(await res.json());
   }
 
   useEffect(() => {
@@ -75,7 +82,10 @@ export default function BriefsPage() {
         </h2>
         <form onSubmit={onCreate} aria-busy={loading} className="space-y-4">
           <div>
-            <label htmlFor="prompt" className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5">
+            <label
+              htmlFor="prompt"
+              className="block text-sm font-medium text-[var(--pal-ink)] mb-1.5"
+            >
               Describe the campaign or project in plain language
             </label>
             <textarea
@@ -90,7 +100,11 @@ export default function BriefsPage() {
               className="pal-input"
             />
             {error && (
-              <p id="brief-error" role="alert" className="text-sm text-[var(--pal-danger-text)] mt-1.5">
+              <p
+                id="brief-error"
+                role="alert"
+                className="text-sm text-[var(--pal-danger-text)] mt-1.5"
+              >
                 {error}
               </p>
             )}
@@ -116,6 +130,16 @@ export default function BriefsPage() {
         <h2 id="brief-list-heading" className="text-lg font-semibold text-[var(--pal-ink)] mb-3">
           All briefs
         </h2>
+
+        {listError && (
+          <p
+            role="alert"
+            className="text-sm text-[var(--pal-danger-text)] bg-[var(--pal-danger-bg)] border border-red-200 rounded-lg px-3 py-2 mb-3"
+          >
+            {listError}
+          </p>
+        )}
+
         {briefs.length === 0 ? (
           <div className="pal-card p-6">
             <p className="pal-muted text-sm">No briefs yet.</p>
