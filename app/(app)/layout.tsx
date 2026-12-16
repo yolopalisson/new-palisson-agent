@@ -1,55 +1,54 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
-
-const NAV = [
-  { href: '/', label: 'Home' },
-  { href: '/analytics', label: 'Analytics' },
-  { href: '/briefs', label: 'Briefs' },
-  { href: '/approvals', label: 'Approvals' },
-  { href: '/research', label: 'Research' },
-  { href: '/audit', label: 'Audit' },
-];
+import { NavLinks } from '@/components/nav-links';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect('/login');
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-neutral-900 focus:text-white focus:rounded">
+    <div className="min-h-screen text-[var(--pal-ink)]">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-[var(--pal-ink)] focus:text-white focus:rounded-lg"
+      >
         Skip to content
       </a>
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/" className="font-semibold text-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 rounded">
-            Palisson Agent
+
+      <header className="pal-glass-header sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2.5 min-h-10 rounded-lg pal-focus min-w-0"
+          >
+            <span aria-hidden="true" className="pal-mark w-7 h-7 text-xs shrink-0">
+              P
+            </span>
+            <span className="flex flex-col leading-none min-w-0">
+              <span className="font-semibold text-base tracking-tight text-[var(--pal-ink)]">
+                Palisson
+              </span>
+              <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--pal-muted)] mt-0.5 truncate">
+                Tech &amp; Media Agent
+              </span>
+            </span>
           </Link>
-          <nav aria-label="Primary">
-            <ul className="flex items-center gap-1">
-              {NAV.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="px-3 py-1.5 rounded-md text-sm text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <form action="/api/auth/logout" method="post">
+
+          <NavLinks />
+
+          <form action="/api/auth/logout" method="post" className="hidden lg:block">
             <button
               type="submit"
-              className="text-sm text-neutral-600 hover:text-neutral-900 px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              className="inline-flex items-center min-h-9 text-sm font-medium text-[var(--pal-muted)] hover:text-[var(--pal-ink)] px-3 py-1.5 rounded-lg hover:bg-[var(--pal-neutral-soft)] pal-focus"
             >
               Sign out
             </button>
           </form>
         </div>
       </header>
-      <main id="main" className="max-w-6xl mx-auto px-4 py-8">
+
+      <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
         {children}
       </main>
     </div>

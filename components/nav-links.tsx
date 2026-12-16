@@ -45,8 +45,8 @@ export function NavLinks() {
 
   return (
     <>
-      {/* Desktop navigation */}
-      <nav aria-label="Primary" className="hidden md:block">
+      {/* Desktop navigation: visible at lg and above */}
+      <nav aria-label="Primary" className="hidden lg:flex">
         <ul className="flex items-center gap-1">
           {NAV_ITEMS.map((item) => {
             const active =
@@ -83,13 +83,14 @@ export function NavLinks() {
         </ul>
       </nav>
 
-      {/* Mobile menu */}
-      <div className="md:hidden">
+      {/* Mobile / tablet hamburger menu: visible below lg */}
+      <div className="lg:hidden">
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Trigger asChild>
             <button
               type="button"
               aria-label="Open navigation menu"
+              aria-expanded={open}
               className="pal-glass-control inline-flex items-center justify-center min-h-11 min-w-11 pal-focus"
             >
               <Menu aria-hidden="true" className="w-5 h-5" />
@@ -106,7 +107,6 @@ export function NavLinks() {
                     animate="animate"
                     exit="exit"
                     transition={{ duration: reduce ? 0 : 0.2 }}
-                    style={{ pointerEvents: open ? 'auto' : 'none' }}
                     className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
                   />
                 </Dialog.Overlay>
@@ -122,7 +122,6 @@ export function NavLinks() {
                         ? { duration: 0 }
                         : { type: 'spring', stiffness: 320, damping: 32, mass: 0.8 }
                     }
-                    style={{ pointerEvents: open ? 'auto' : 'none' }}
                     className="pal-glass-strong pal-drawer fixed inset-y-0 right-0 z-50 w-72 max-w-[86vw] p-5 shadow-2xl flex flex-col justify-between border-l border-[var(--pal-border)]"
                   >
                     <div>
