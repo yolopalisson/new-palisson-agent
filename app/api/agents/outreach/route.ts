@@ -1,0 +1,27 @@
+import { NextResponse } from 'next/server';
+import { USER_ID } from '@/lib/auth';
+import { draftOutreach } from '@/lib/agents/outreach';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => ({}));
+  if (!body.briefId || typeof body.to !== 'string' || !EMAIL_RE.test(body.to)) {
+    return NextResponse.json(
+      { error: 'briefId and a valid recipient email (to) are required.' },
+      { status: 400 }
+    );
+  }
+  try {
+    const artifact = await draftOutreach({
+      briefId: body.briefId,
+      userId: USER_ID,
+      to: body.to.trim(),
+      recipientName: typeof body.recipientName === 'string' ? body.recipientName.trim() : undefined,
+      notes: typeof body.notes === 'string' ? body.notes.trim() : undefined,
+    });
+    return NextResponse.json(artifact, { status: 201 });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message ?? 'Failed to draft outreach' }, { status: 500 });
+  }
+}
