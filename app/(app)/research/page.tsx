@@ -9,6 +9,7 @@ type BriefOption = { id: string; title: string };
 type ResearchArtifact = {
   id: string;
   createdAt: string;
+  status: string;
   payload: {
     title?: string;
     competitor?: string;
@@ -22,6 +23,20 @@ type ResearchArtifact = {
   };
 };
 
+function StatusBadge({ status }: { status: string }) {
+  const styles =
+    status === 'approved'
+      ? 'bg-emerald-50 text-emerald-800'
+      : status === 'rejected'
+        ? 'bg-red-50 text-red-700'
+        : 'bg-neutral-100 text-neutral-700';
+  return (
+    <span className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-medium ${styles}`}>
+      {status}
+    </span>
+  );
+}
+
 export default function ResearchPage() {
   const [competitor, setCompetitor] = useState('');
   const [focus, setFocus] = useState('');
@@ -29,6 +44,7 @@ export default function ResearchPage() {
   const [briefs, setBriefs] = useState<BriefOption[]>([]);
   const [items, setItems] = useState<ResearchArtifact[]>([]);
   const [loading, setLoading] = useState(false);
+  const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function loadResearch() {
@@ -78,6 +94,19 @@ export default function ResearchPage() {
     setCompetitor('');
     setFocus('');
     setBriefId('');
+    await loadResearch();
+  }
+
+  async function reviewVariant(artifactId: string, action: 'accept' | 'reject') {
+    setError(null);
+    setActingId(artifactId);
+    const res = await fetch(`/api/artifacts/${artifactId}/${action}`, { method: 'POST' });
+    setActingId(null);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? `Failed to ${action} variant`);
+      return;
+    }
     await loadResearch();
   }
 
@@ -167,15 +196,41 @@ export default function ResearchPage() {
             const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
 
             return (
-              <article key={item.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
+              <article
+                key={item.id}
+                className={`bg-white border border-neutral-200 rounded-xl p-5 space-y-4 ${item.status === 'rejected' ? 'opacity-60' : ''}`}
+              >
                 <header className="border-b border-neutral-100 pb-3 flex items-start justify-between gap-3 flex-wrap">
                   <div>
-                    <h3 className="text-xl font-semibold">{p.title ?? p.competitor ?? 'Research document'}</h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <StatusBadge status={item.status} />
+                      <h3 className="text-xl font-semibold">{p.title ?? p.competitor ?? 'Research document'}</h3>
+                    </div>
                     <p className="text-xs text-neutral-500 mt-1">
                       Generated {new Date(item.createdAt).toLocaleString()}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
+                    {item.status === 'draft' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => reviewVariant(item.id, 'accept')}
+                          disabled={actingId === item.id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white rounded-lg text-xs font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                        >
+                          {actingId === item.id ? 'Working…' : 'Accept variant'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => reviewVariant(item.id, 'reject')}
+                          disabled={actingId === item.id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
                     <CopyButton text={markdown} label="Copy Markdown" copiedLabel="Copied Markdown" />
                     <button
                       type="button"

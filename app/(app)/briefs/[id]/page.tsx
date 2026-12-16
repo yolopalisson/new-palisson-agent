@@ -19,10 +19,25 @@ type Detail = {
   artifacts: Artifact[];
 };
 
+function StatusBadge({ status }: { status: string }) {
+  const styles =
+    status === 'approved'
+      ? 'bg-emerald-50 text-emerald-800'
+      : status === 'rejected'
+        ? 'bg-red-50 text-red-700'
+        : 'bg-neutral-100 text-neutral-700';
+  return (
+    <span className={`text-xs uppercase tracking-wide px-2 py-0.5 rounded font-medium ${styles}`}>
+      {status}
+    </span>
+  );
+}
+
 export default function BriefDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [data, setData] = useState<Detail | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [to, setTo] = useState('');
@@ -76,6 +91,19 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
       setError(d.error ?? 'Outreach draft failed'); return;
     }
     setTo(''); setRecipientName(''); setNotes('');
+    await load();
+  }
+
+  async function reviewVariant(artifactId: string, action: 'accept' | 'reject') {
+    setError(null);
+    setActingId(artifactId);
+    const res = await fetch(`/api/artifacts/${artifactId}/${action}`, { method: 'POST' });
+    setActingId(null);
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setError(d.error ?? `Failed to ${action} variant`);
+      return;
+    }
     await load();
   }
 
@@ -138,7 +166,36 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
           <p className="text-sm text-neutral-500">None yet. Click “Suggest next actions”.</p>
         )}
         {recommendations.map((a) => (
-          <article key={a.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-3">
+          <article
+            key={a.id}
+            className={`bg-white border border-neutral-200 rounded-xl p-5 space-y-3 ${a.status === 'rejected' ? 'opacity-60' : ''}`}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <StatusBadge status={a.status} />
+                <span className="text-xs text-neutral-500">{new Date(a.createdAt).toLocaleString()}</span>
+              </div>
+              {a.status === 'draft' && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => reviewVariant(a.id, 'accept')}
+                    disabled={actingId === a.id}
+                    className="px-3 py-1.5 bg-neutral-900 text-white rounded-lg text-xs font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                  >
+                    {actingId === a.id ? 'Working…' : 'Accept variant'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => reviewVariant(a.id, 'reject')}
+                    disabled={actingId === a.id}
+                    className="px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+            </div>
             <p className="text-sm text-neutral-700">{a.payload.summary}</p>
             <ul className="space-y-2">
               {(a.payload.actions ?? []).map((act: any, i: number) => (
@@ -229,9 +286,38 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         <h2 id="condensed-heading" className="text-lg font-semibold">Condensed versions</h2>
         {condensed.length === 0 && <p className="text-sm text-neutral-500">None yet.</p>}
         {condensed.map((a) => (
-          <article key={a.id} className="bg-white border border-neutral-200 rounded-xl p-5 space-y-2">
-            <div className="flex justify-end">
-              <CopyButton text={condensedBriefToText(a.payload)} label="Copy summary" copiedLabel="Copied summary" />
+          <article
+            key={a.id}
+            className={`bg-white border border-neutral-200 rounded-xl p-5 space-y-2 ${a.status === 'rejected' ? 'opacity-60' : ''}`}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <StatusBadge status={a.status} />
+                <span className="text-xs text-neutral-500">{new Date(a.createdAt).toLocaleString()}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {a.status === 'draft' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => reviewVariant(a.id, 'accept')}
+                      disabled={actingId === a.id}
+                      className="px-3 py-1.5 bg-neutral-900 text-white rounded-lg text-xs font-medium hover:bg-neutral-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                    >
+                      {actingId === a.id ? 'Working…' : 'Accept variant'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => reviewVariant(a.id, 'reject')}
+                      disabled={actingId === a.id}
+                      className="px-3 py-1.5 border border-neutral-300 bg-white rounded-lg text-xs font-medium hover:bg-neutral-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1"
+                    >
+                      Reject
+                    </button>
+                  </>
+                )}
+                <CopyButton text={condensedBriefToText(a.payload)} label="Copy summary" copiedLabel="Copied summary" />
+              </div>
             </div>
             <p className="text-sm">{a.payload.summary}</p>
             <div>
