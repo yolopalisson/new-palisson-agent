@@ -80,6 +80,9 @@ export default function ResearchPage() {
   useEffect(() => {
     loadResearch();
     loadBriefs();
+    const params = new URLSearchParams(window.location.search);
+    const preselected = params.get('briefId');
+    if (preselected) setBriefId(preselected);
   }, []);
 
   useEffect(() => {

@@ -9,7 +9,13 @@ import { StatusLive } from '@/components/status-live';
 import { Skeleton } from '@/components/skeleton';
 import { DeleteBriefButton } from '@/components/delete-brief-button';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
-import { condensedBriefToText, outreachToText } from '@/lib/format';
+import {
+  condensedBriefToText,
+  downloadTextFile,
+  outreachToText,
+  researchToMarkdown,
+  sanitizeFilename,
+} from '@/lib/format';
 
 type Artifact = {
   id: string;
@@ -194,6 +200,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
   const condensed = artifacts.filter((a) => a.type === 'condensed_brief');
   const recommendations = artifacts.filter((a) => a.type === 'recommendation');
   const outreach = artifacts.filter((a) => a.type === 'outreach');
+  const research = artifacts.filter((a) => a.type === 'research');
 
   return (
     <div className="space-y-8">
@@ -535,6 +542,165 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                 )}
               </motion.article>
             ))}
+          </AnimatePresence>
+        )}
+      </section>
+
+      <section aria-labelledby="brief-research-heading" className="space-y-3">
+        <div className="flex items-center justify-between gap-4">
+          <h2
+            id="brief-research-heading"
+            className="text-lg font-semibold text-[var(--pal-ink)]"
+          >
+            Linked research
+          </h2>
+          <Link
+            href={`/research?briefId=${brief.id}`}
+            className="pal-link text-sm pal-focus rounded"
+          >
+            Run research →
+          </Link>
+        </div>
+
+        {research.length === 0 ? (
+          <div className="pal-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p className="text-sm pal-muted">
+              No competitor research linked to this brief yet. Run a competitor study
+              from the Research tab to attach a source-cited document.
+            </p>
+            <Link
+              href={`/research?briefId=${brief.id}`}
+              className="pal-btn-secondary pal-focus w-full sm:w-auto"
+            >
+              Run research
+            </Link>
+          </div>
+        ) : (
+          <AnimatePresence initial={false} mode="popLayout">
+            {research.map((a) => {
+              const p = a.payload ?? {};
+              const markdown = researchToMarkdown(p);
+              const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
+              const docTitle = p.title ?? p.competitor ?? 'Research document';
+
+              return (
+                <motion.article
+                  key={a.id}
+                  layout
+                  id={`artifact-${a.id}`}
+                  tabIndex={-1}
+                  aria-label={`Linked research variant, status ${a.status}`}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
+                  transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+                  className={`rounded-xl p-4 sm:p-5 space-y-3 border focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pal-ring)] ${
+                    a.status === 'rejected' ? 'pal-card-muted' : 'pal-card'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <StatusBadge status={a.status} />
+                      <BrandVoiceBadge check={a.brandVoiceCheck} />
+                      <span className="text-xs pal-muted">
+                        {new Date(a.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:items-center sm:w-auto">
+                      <CopyButton
+                        text={markdown}
+                        label="Copy Markdown"
+                        copiedLabel="Copied Markdown"
+                        fullWidth
+                      />
+                      <button
+                        type="button"
+                        onClick={() => downloadTextFile(filename, markdown)}
+                        className="pal-btn-compact pal-btn-secondary pal-focus w-full sm:w-auto"
+                      >
+                        Download .md
+                      </button>
+                    </div>
+                  </div>
+
+                  <h3 className="text-base sm:text-lg font-semibold text-[var(--pal-ink)]">
+                    {docTitle}
+                  </h3>
+
+                  {p.overview && (
+                    <p className="text-sm text-[var(--pal-ink)] leading-relaxed">{p.overview}</p>
+                  )}
+
+                  {p.positioning && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                        Positioning
+                      </h4>
+                      <p className="text-sm text-[var(--pal-ink)] mt-1 leading-relaxed">
+                        {p.positioning}
+                      </p>
+                    </div>
+                  )}
+
+                  {p.opportunitiesForPalisson && p.opportunitiesForPalisson.length > 0 && (
+                    <div className="bg-[var(--pal-brand-soft)] border border-[#bfe0d8] rounded-lg p-3.5">
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--pal-brand-ink)]">
+                        Opportunities for Palisson Tech &amp; Media
+                      </h4>
+                      <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-brand-ink)]">
+                        {p.opportunitiesForPalisson.map((o: string, i: number) => (
+                          <li key={i}>{o}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {p.recommendedActions && p.recommendedActions.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                        Recommended actions
+                      </h4>
+                      <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
+                        {p.recommendedActions.map((o: string, i: number) => (
+                          <li key={i}>{o}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {p.sources && p.sources.length > 0 && (
+                    <div className="border-t border-[var(--pal-border)] pt-3">
+                      <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                        Sources
+                      </h4>
+                      <ol className="list-decimal pl-5 text-sm mt-1.5 space-y-1">
+                        {p.sources.map((s: { title?: string; url: string }, i: number) => (
+                          <li key={i} className="break-words">
+                            <a
+                              href={s.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="pal-link pal-focus rounded break-words"
+                            >
+                              {s.title || s.url}
+                              <span className="sr-only"> (opens in new tab)</span>
+                            </a>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  <p className="text-xs pal-muted pt-1">
+                    Manage variants, accept/reject, or delete on the{' '}
+                    <Link href="/research" className="pal-link">
+                      Research
+                    </Link>{' '}
+                    page.
+                  </p>
+                </motion.article>
+              );
+            })}
           </AnimatePresence>
         )}
       </section>
