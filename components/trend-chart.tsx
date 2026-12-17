@@ -32,10 +32,10 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
 
   const svgW = 640;
   const svgH = 108;
-  const padL = 44;
+  const padL = 16;
   const padR = 12;
   const padT = 10;
-  const padB = 18;
+  const padB = 22;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
 
@@ -66,9 +66,9 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
     ` L ${padL + sessionsSeries.pts[n - 1].x},${padT + plotH} Z`;
 
   return (
-    <figure className="pal-card p-5 sm:p-6 space-y-5 m-0">
+    <figure className="pal-card p-4 sm:p-6 space-y-4 m-0 min-w-0 max-w-full overflow-hidden">
       <figcaption className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-sm font-semibold text-[var(--pal-ink)]">
             28-day sessions &amp; conversions
           </h3>
@@ -77,7 +77,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
             {totalConversions.toLocaleString('en-ZA')} conversions
           </p>
         </div>
-        <div className="flex items-center gap-4 text-xs pal-muted">
+        <div className="flex items-center gap-4 text-xs pal-muted shrink-0">
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
@@ -95,9 +95,9 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
         </div>
       </figcaption>
 
-      <div className="space-y-4">
+      <div className="space-y-4 min-w-0">
         {/* Sessions panel */}
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center justify-between text-xs pal-muted mb-1">
             <span className="font-medium text-[var(--pal-ink)]">Sessions</span>
             <span className="tabular-nums">
@@ -106,7 +106,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
           </div>
           <svg
             viewBox={`0 0 ${svgW} ${svgH}`}
-            className="w-full h-auto overflow-visible"
+            className="block w-full max-w-full h-auto"
             role="img"
             aria-label={`Sessions over the last ${n} days, totalling ${totalSessions.toLocaleString('en-ZA')}`}
           >
@@ -138,7 +138,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
         </div>
 
         {/* Conversions panel */}
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center justify-between text-xs pal-muted mb-1">
             <span className="font-medium text-[var(--pal-ink)]">Conversions</span>
             <span className="tabular-nums">
@@ -147,7 +147,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
           </div>
           <svg
             viewBox={`0 0 ${svgW} ${svgH}`}
-            className="w-full h-auto overflow-visible"
+            className="block w-full max-w-full h-auto"
             role="img"
             aria-label={`Conversions over the last ${n} days, totalling ${totalConversions.toLocaleString('en-ZA')}`}
           >
@@ -186,7 +186,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
                 <text
                   key={idx}
                   x={padL + p.x}
-                  y={svgH - 2}
+                  y={svgH - 4}
                   textAnchor={
                     idx === 0 ? 'start' : idx === n - 1 ? 'end' : 'middle'
                   }
@@ -201,25 +201,28 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
         </div>
       </div>
 
-      <table className="sr-only">
-        <caption>Daily sessions and conversions for the last {n} days</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Sessions</th>
-            <th scope="col">Conversions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {trend.map((r, i) => (
-            <tr key={i}>
-              <td>{formatGaDate(r.date)}</td>
-              <td>{r.sessions}</td>
-              <td>{r.conversions}</td>
+      {/* Wrapper div is required: sr-only directly on a <table> can still expand layout width */}
+      <div className="sr-only">
+        <table>
+          <caption>Daily sessions and conversions for the last {n} days</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Sessions</th>
+              <th scope="col">Conversions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {trend.map((r, i) => (
+              <tr key={i}>
+                <td>{formatGaDate(r.date)}</td>
+                <td>{r.sessions}</td>
+                <td>{r.conversions}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

@@ -102,7 +102,7 @@ export default async function AnalyticsPage({
   const avgEngagementPct = (weightedEngagement * 100).toFixed(1);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 min-w-0">
       <StatusLive
         message={
           sp.connected && !err
@@ -114,7 +114,7 @@ export default async function AnalyticsPage({
       />
 
       <header className="pal-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="pal-eyebrow">Live data</p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--pal-ink)] mt-1">
             Analytics
@@ -163,21 +163,21 @@ export default async function AnalyticsPage({
           className="pal-enter grid grid-cols-1 sm:grid-cols-3 gap-4"
           style={{ animationDelay: '60ms' }}
         >
-          <article className="pal-card p-5">
+          <article className="pal-card p-5 min-w-0">
             <h2 className="pal-eyebrow">Sessions (28d)</h2>
             <p className="text-3xl font-semibold text-[var(--pal-ink)] mt-2 tabular-nums">
               <CountUp value={totalSessions} />
             </p>
           </article>
 
-          <article className="pal-card p-5">
+          <article className="pal-card p-5 min-w-0">
             <h2 className="pal-eyebrow">Conversions (28d)</h2>
             <p className="text-3xl font-semibold text-[var(--pal-ink)] mt-2 tabular-nums">
               <CountUp value={totalConversions} />
             </p>
           </article>
 
-          <article className="pal-card p-5">
+          <article className="pal-card p-5 min-w-0">
             <h2 className="pal-eyebrow">Avg engagement</h2>
             <p className="text-3xl font-semibold text-[var(--pal-ink)] mt-2 tabular-nums">
               {avgEngagementPct}%
@@ -189,7 +189,7 @@ export default async function AnalyticsPage({
       {!err && trend.length > 0 && (
         <section
           aria-labelledby="trend-heading"
-          className="space-y-3 pal-enter"
+          className="space-y-3 pal-enter min-w-0"
           style={{ animationDelay: '100ms' }}
         >
           <h2
@@ -204,7 +204,7 @@ export default async function AnalyticsPage({
 
       <section
         aria-labelledby="channels-heading"
-        className="space-y-3 pal-enter"
+        className="space-y-3 pal-enter min-w-0"
         style={{ animationDelay: '140ms' }}
       >
         <h2
