@@ -52,12 +52,23 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     );
   }
 
+  const previousHistory = Array.isArray(payload.history) ? payload.history : [];
+  const snapshot = {
+    savedAt: new Date().toISOString(),
+    to: payload.to ?? null,
+    cc: payload.cc ?? null,
+    subject: payload.subject ?? '',
+    body: payload.body ?? '',
+  };
+  const history = [snapshot, ...previousHistory].slice(0, 10);
+
   const updatedPayload = {
     ...payload,
     to: toRaw,
     cc: ccResult.valid.length ? ccResult.valid : null,
     subject,
     body: bodyRaw,
+    history,
   };
 
   const [updated] = await db
@@ -79,7 +90,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     action: 'update_outreach_draft',
     targetType: 'artifact',
     targetId: id,
-    metadata: { to: toRaw, cc: ccResult.valid },
+    metadata: { to: toRaw, cc: ccResult.valid, historyCount: history.length },
   });
 
   return NextResponse.json(updated);

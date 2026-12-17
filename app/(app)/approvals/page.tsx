@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { Loader2, MailCheck, Send } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
 import { DeleteApprovalButton } from '@/components/delete-approval-button';
+import { DraftHistoryDialog, type DraftVersion } from '@/components/draft-history-dialog';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { StatusLive } from '@/components/status-live';
 import { outreachToText } from '@/lib/format';
@@ -20,6 +21,7 @@ type OutreachPayload = {
   sentAt?: string;
   messageId?: string;
   accepted?: string[];
+  history?: DraftVersion[];
 };
 
 type Artifact = {
@@ -298,6 +300,26 @@ export default function ApprovalsPage() {
       return { ...prev, [id]: { ...current, [field]: value } };
     });
     markDirty(id, true);
+  }
+
+  function restoreVersion(id: string, v: DraftVersion) {
+    setForms((prev) => {
+      const current =
+        prev[id] ?? formFromPayload(items.find((i) => i.id === id)?.payload ?? {});
+      return {
+        ...prev,
+        [id]: {
+          to: v.to ?? '',
+          cc: v.cc !== undefined ? ccToInput(v.cc) : current.cc,
+          subject: v.subject ?? '',
+          body: v.body ?? '',
+        },
+      };
+    });
+    markDirty(id, true);
+    setStatus(
+      `Loaded saved version from ${new Date(v.savedAt).toLocaleString()} into the editor. Save draft to keep it.`
+    );
   }
 
   function handleDeleted(deletedId: string) {
@@ -621,10 +643,15 @@ export default function ApprovalsPage() {
 
         <div className="space-y-4">
           {filteredItems.map((a, index) => {
+            const history = Array.isArray(a.payload?.history) ? a.payload.history : [];
+
             if (a.status === 'draft') {
               const form = forms[a.id] ?? formFromPayload(a.payload ?? {});
               const parsedCc = parseCcInput(form.cc).valid;
               const isBusy = busyId === a.id || savingId === a.id;
+
+              const toolbarCount = 4 + (history.length > 0 ? 1 : 0) + 1; // copy/save/approve/reject + history + delete
+              const deleteFullWidth = toolbarCount % 2 === 1;
 
               return (
                 <motion.article
@@ -641,8 +668,8 @@ export default function ApprovalsPage() {
                   className="pal-card p-4 sm:p-6 space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div>
-                      <h3 className="font-semibold text-[var(--pal-ink)] text-base sm:text-lg">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-[var(--pal-ink)] text-base sm:text-lg break-words">
                         {form.subject.trim() || 'Untitled outreach draft'}
                       </h3>
                       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -690,7 +717,7 @@ export default function ApprovalsPage() {
                         type="button"
                         onClick={() => openSendConfirm(a.id)}
                         disabled={busyId === a.id || savingId === a.id}
-                        className="pal-btn-primary pal-focus col-span-2 w-full sm:col-span-1 sm:w-auto"
+                        className="pal-btn-primary pal-focus w-full sm:w-auto"
                       >
                         {busyId === a.id ? (
                           <>
@@ -709,14 +736,24 @@ export default function ApprovalsPage() {
                       >
                         Reject
                       </button>
-                      <DeleteApprovalButton
-                        artifactId={a.id}
-                        subject={form.subject.trim() || a.payload?.subject || 'outreach draft'}
-                        recipient={form.to.trim() || a.payload?.to}
-                        status={a.status}
-                        disabled={isBusy}
-                        onDeleted={handleDeleted}
-                      />
+
+                      {history.length > 0 && (
+                        <DraftHistoryDialog
+                          history={history}
+                          onRestore={(v) => restoreVersion(a.id, v)}
+                        />
+                      )}
+
+                      <div className={deleteFullWidth ? 'col-span-2 sm:contents' : 'sm:contents'}>
+                        <DeleteApprovalButton
+                          artifactId={a.id}
+                          subject={form.subject.trim() || a.payload?.subject || 'outreach draft'}
+                          recipient={form.to.trim() || a.payload?.to}
+                          status={a.status}
+                          disabled={isBusy}
+                          onDeleted={handleDeleted}
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -809,6 +846,9 @@ export default function ApprovalsPage() {
                 ? [a.payload.cc.trim()]
                 : [];
 
+            const processedCount = 2 + (history.length > 0 ? 1 : 0); // copy/delete + history
+            const deleteFullWidth = processedCount % 2 === 1;
+
             return (
               <motion.article
                 key={a.id}
@@ -824,8 +864,8 @@ export default function ApprovalsPage() {
                 className="pal-card p-4 sm:p-6 space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold text-[var(--pal-ink)] text-base sm:text-lg">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-[var(--pal-ink)] text-base sm:text-lg break-words">
                       {a.payload?.subject ?? 'Outreach'}
                     </h3>
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -844,15 +884,20 @@ export default function ApprovalsPage() {
                       copiedLabel="Copied email"
                       fullWidth
                     />
-                    <DeleteApprovalButton
-                      artifactId={a.id}
-                      subject={a.payload?.subject ?? 'Outreach'}
-                      recipient={a.payload?.to}
-                      status={a.status}
-                      compact
-                      disabled={busyId === a.id}
-                      onDeleted={handleDeleted}
-                    />
+                    {history.length > 0 && (
+                      <DraftHistoryDialog history={history} compact />
+                    )}
+                    <div className={deleteFullWidth ? 'col-span-2 sm:contents' : 'sm:contents'}>
+                      <DeleteApprovalButton
+                        artifactId={a.id}
+                        subject={a.payload?.subject ?? 'Outreach'}
+                        recipient={a.payload?.to}
+                        status={a.status}
+                        compact
+                        disabled={busyId === a.id}
+                        onDeleted={handleDeleted}
+                      />
+                    </div>
                   </div>
                 </div>
 
