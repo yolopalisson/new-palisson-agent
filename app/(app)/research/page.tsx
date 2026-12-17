@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
@@ -59,6 +59,9 @@ export default function ResearchPage() {
   const [status, setStatus] = useState('');
   const focusTargetRef = useRef<string | null>(null);
 
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
   async function loadResearch() {
     const res = await fetch('/api/research');
     if (res.ok) {
@@ -91,6 +94,24 @@ export default function ResearchPage() {
     if (el) el.focus();
     focusTargetRef.current = null;
   }, [items]);
+
+  const statuses = useMemo(
+    () => Array.from(new Set(items.map((i) => i.status))),
+    [items]
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (!q) return true;
+      const p = item.payload ?? {};
+      return (
+        (p.competitor ?? '').toLowerCase().includes(q) ||
+        (p.title ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [items, query, statusFilter]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -251,13 +272,55 @@ export default function ResearchPage() {
           Research documents
         </h2>
 
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+          <div className="w-full sm:max-w-xs">
+            <label htmlFor="research-search" className="sr-only">
+              Search research documents
+            </label>
+            <input
+              id="research-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search competitor or title"
+              className="pal-input"
+            />
+          </div>
+          <div className="w-full sm:w-44">
+            <label htmlFor="research-status-filter" className="sr-only">
+              Filter research by status
+            </label>
+            <select
+              id="research-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="pal-input"
+            >
+              <option value="all">All statuses</option>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <p role="status" aria-live="polite" className="text-xs pal-muted">
+          Showing {filteredItems.length} of {items.length} documents
+        </p>
+
         {items.length === 0 ? (
           <div className="pal-card p-6">
             <p className="text-sm pal-muted">No research documents yet.</p>
           </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="pal-card p-6">
+            <p className="text-sm pal-muted">No research documents match your filter.</p>
+          </div>
         ) : (
           <AnimatePresence initial={false} mode="popLayout">
-            {items.map((item) => {
+            {filteredItems.map((item) => {
               const p = item.payload ?? {};
               const markdown = researchToMarkdown(p);
               const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;

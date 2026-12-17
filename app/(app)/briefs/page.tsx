@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { StatusLive } from '@/components/status-live';
@@ -21,6 +21,9 @@ export default function BriefsPage() {
   const [listError, setListError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
 
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
   async function load() {
     const res = await fetch('/api/briefs');
     if (!res.ok) {
@@ -35,6 +38,23 @@ export default function BriefsPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const statuses = useMemo(
+    () => Array.from(new Set(briefs.map((b) => b.status))),
+    [briefs]
+  );
+
+  const filteredBriefs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return briefs.filter((b) => {
+      if (statusFilter !== 'all' && b.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (b.title ?? '').toLowerCase().includes(q) ||
+        (b.payload?.objective ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [briefs, query, statusFilter]);
 
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -126,27 +146,69 @@ export default function BriefsPage() {
         </form>
       </section>
 
-      <section aria-labelledby="brief-list-heading">
-        <h2 id="brief-list-heading" className="text-lg font-semibold text-[var(--pal-ink)] mb-3">
+      <section aria-labelledby="brief-list-heading" className="space-y-3">
+        <h2 id="brief-list-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
           All briefs
         </h2>
 
         {listError && (
           <p
             role="alert"
-            className="text-sm text-[var(--pal-danger-text)] bg-[var(--pal-danger-bg)] border border-red-200 rounded-lg px-3 py-2 mb-3"
+            className="text-sm text-[var(--pal-danger-text)] bg-[var(--pal-danger-bg)] border border-red-200 rounded-lg px-3 py-2"
           >
             {listError}
           </p>
         )}
 
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+          <div className="w-full sm:max-w-xs">
+            <label htmlFor="brief-search" className="sr-only">
+              Search briefs
+            </label>
+            <input
+              id="brief-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search title or objective"
+              className="pal-input"
+            />
+          </div>
+          <div className="w-full sm:w-44">
+            <label htmlFor="brief-status-filter" className="sr-only">
+              Filter briefs by status
+            </label>
+            <select
+              id="brief-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="pal-input"
+            >
+              <option value="all">All statuses</option>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <p role="status" aria-live="polite" className="text-xs pal-muted">
+          Showing {filteredBriefs.length} of {briefs.length} briefs
+        </p>
+
         {briefs.length === 0 ? (
           <div className="pal-card p-6">
             <p className="pal-muted text-sm">No briefs yet.</p>
           </div>
+        ) : filteredBriefs.length === 0 ? (
+          <div className="pal-card p-6">
+            <p className="pal-muted text-sm">No briefs match your filter.</p>
+          </div>
         ) : (
           <ul className="space-y-3">
-            {briefs.map((b, i) => (
+            {filteredBriefs.map((b, i) => (
               <li
                 key={b.id}
                 className="pal-enter"

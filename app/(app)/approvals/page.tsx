@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { motion } from 'motion/react';
 import { Loader2, MailCheck, Send } from 'lucide-react';
@@ -220,6 +220,9 @@ export default function ApprovalsPage() {
   const [status, setStatus] = useState('');
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
 
+  const [queueQuery, setQueueQuery] = useState('');
+  const [queueStatusFilter, setQueueStatusFilter] = useState('all');
+
   const [testTo, setTestTo] = useState('');
   const [testLoading, setTestLoading] = useState(false);
   const [testMessage, setTestMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
@@ -264,6 +267,29 @@ export default function ApprovalsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const statuses = useMemo(
+    () => Array.from(new Set(items.map((i) => i.status))),
+    [items]
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = queueQuery.trim().toLowerCase();
+    return items.filter((a) => {
+      if (queueStatusFilter !== 'all' && a.status !== queueStatusFilter) return false;
+      if (!q) return true;
+      const p = a.payload ?? {};
+      const form = forms[a.id];
+      const hay = [
+        form?.subject ?? p.subject ?? '',
+        form?.to ?? p.to ?? '',
+        p.recipientName ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [items, forms, queueQuery, queueStatusFilter]);
 
   function updateField(id: string, field: keyof DraftForm, value: string) {
     setForms((prev) => {
@@ -543,14 +569,58 @@ export default function ApprovalsPage() {
           <p className="text-xs pal-muted">Drafts are listed first.</p>
         </div>
 
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+          <div className="w-full sm:max-w-xs">
+            <label htmlFor="queue-search" className="sr-only">
+              Search outreach queue
+            </label>
+            <input
+              id="queue-search"
+              type="search"
+              value={queueQuery}
+              onChange={(e) => setQueueQuery(e.target.value)}
+              placeholder="Search subject, recipient, or name"
+              className="pal-input"
+            />
+          </div>
+          <div className="w-full sm:w-44">
+            <label htmlFor="queue-status-filter" className="sr-only">
+              Filter outreach by status
+            </label>
+            <select
+              id="queue-status-filter"
+              value={queueStatusFilter}
+              onChange={(e) => setQueueStatusFilter(e.target.value)}
+              className="pal-input"
+            >
+              <option value="all">All statuses</option>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <p role="status" aria-live="polite" className="text-xs pal-muted">
+          Showing {filteredItems.length} of {items.length} items
+        </p>
+
         {items.length === 0 && (
           <div className="pal-card p-6">
             <p className="text-sm pal-muted">No approval items yet.</p>
           </div>
         )}
 
+        {items.length > 0 && filteredItems.length === 0 && (
+          <div className="pal-card p-6">
+            <p className="text-sm pal-muted">No outreach items match your filter.</p>
+          </div>
+        )}
+
         <div className="space-y-4">
-          {items.map((a, index) => {
+          {filteredItems.map((a, index) => {
             if (a.status === 'draft') {
               const form = forms[a.id] ?? formFromPayload(a.payload ?? {});
               const parsedCc = parseCcInput(form.cc).valid;
