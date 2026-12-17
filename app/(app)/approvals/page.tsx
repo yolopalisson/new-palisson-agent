@@ -5,6 +5,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { motion } from 'motion/react';
 import { Loader2, MailCheck, Send } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
+import { DeleteApprovalButton } from '@/components/delete-approval-button';
 import { StatusLive } from '@/components/status-live';
 import { outreachToText } from '@/lib/format';
 
@@ -234,7 +235,6 @@ export default function ApprovalsPage() {
     const rows: Artifact[] = await res.json();
     setItems(rows);
 
-    // Preserve unsaved edits only for items that are still drafts
     const nextDirty: Record<string, boolean> = {};
     for (const row of rows) {
       if (row.status === 'draft' && dirtyRef.current[row.id]) nextDirty[row.id] = true;
@@ -266,6 +266,18 @@ export default function ApprovalsPage() {
       return { ...prev, [id]: { ...current, [field]: value } };
     });
     markDirty(id, true);
+  }
+
+  function handleDeleted(deletedId: string) {
+    setItems((prev) => prev.filter((item) => item.id !== deletedId));
+    setForms((prev) => {
+      if (!(deletedId in prev)) return prev;
+      const next = { ...prev };
+      delete next[deletedId];
+      return next;
+    });
+    markDirty(deletedId, false);
+    setStatus('Outreach item deleted.');
   }
 
   async function saveDraft(id: string) {
@@ -536,12 +548,13 @@ export default function ApprovalsPage() {
             if (a.status === 'draft') {
               const form = forms[a.id] ?? formFromPayload(a.payload ?? {});
               const parsedCc = parseCcInput(form.cc).valid;
+              const isBusy = busyId === a.id || savingId === a.id;
 
               return (
                 <motion.article
                   key={a.id}
                   layout
-                  aria-busy={busyId === a.id || savingId === a.id}
+                  aria-busy={isBusy}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
@@ -582,9 +595,7 @@ export default function ApprovalsPage() {
                       <button
                         type="button"
                         onClick={() => saveDraft(a.id)}
-                        disabled={
-                          savingId === a.id || busyId === a.id || !dirty[a.id]
-                        }
+                        disabled={savingId === a.id || busyId === a.id || !dirty[a.id]}
                         className="pal-btn-secondary pal-focus w-full sm:w-auto"
                       >
                         {savingId === a.id ? (
@@ -619,6 +630,14 @@ export default function ApprovalsPage() {
                       >
                         Reject
                       </button>
+                      <DeleteApprovalButton
+                        artifactId={a.id}
+                        subject={form.subject.trim() || a.payload?.subject || 'outreach draft'}
+                        recipient={form.to.trim() || a.payload?.to}
+                        status={a.status}
+                        disabled={isBusy}
+                        onDeleted={handleDeleted}
+                      />
                     </div>
                   </div>
 
@@ -738,11 +757,22 @@ export default function ApprovalsPage() {
                     </div>
                   </div>
 
-                  <CopyButton
-                    text={outreachToText(a.payload)}
-                    label="Copy email"
-                    copiedLabel="Copied email"
-                  />
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CopyButton
+                      text={outreachToText(a.payload)}
+                      label="Copy email"
+                      copiedLabel="Copied email"
+                    />
+                    <DeleteApprovalButton
+                      artifactId={a.id}
+                      subject={a.payload?.subject ?? 'Outreach'}
+                      recipient={a.payload?.to}
+                      status={a.status}
+                      compact
+                      disabled={busyId === a.id}
+                      onDeleted={handleDeleted}
+                    />
+                  </div>
                 </div>
 
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">

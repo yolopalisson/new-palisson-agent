@@ -91,10 +91,18 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const [artifact] = await db.select().from(artifacts).where(eq(artifacts.id, id)).limit(1);
   if (!artifact) return NextResponse.json({ error: 'Artifact not found' }, { status: 404 });
   if (artifact.userId !== USER_ID) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  if (artifact.type !== 'research') {
+
+  if (artifact.type !== 'research' && artifact.type !== 'outreach') {
     return NextResponse.json(
-      { error: 'Only research documents can be deleted here.' },
+      { error: 'Only research documents and outreach items can be deleted here.' },
       { status: 400 }
+    );
+  }
+
+  if (artifact.type === 'outreach' && artifact.status === 'sending') {
+    return NextResponse.json(
+      { error: 'Cannot delete an outreach item while it is being sent.' },
+      { status: 409 }
     );
   }
 
@@ -106,20 +114,20 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       and(
         eq(artifacts.id, id),
         eq(artifacts.userId, USER_ID),
-        eq(artifacts.type, 'research')
+        eq(artifacts.type, artifact.type)
       )
     );
 
   await writeAudit({
     userId: USER_ID,
     actor: 'user:palisson',
-    action: 'delete_research',
+    action: artifact.type === 'research' ? 'delete_research' : 'delete_outreach',
     targetType: 'artifact',
     targetId: id,
-    metadata: {
-      competitor: payload.competitor ?? null,
-      title: payload.title ?? null,
-    },
+    metadata:
+      artifact.type === 'research'
+        ? { competitor: payload.competitor ?? null, title: payload.title ?? null }
+        : { to: payload.to ?? null, subject: payload.subject ?? null, status: artifact.status },
   });
 
   return new NextResponse(null, { status: 204 });
