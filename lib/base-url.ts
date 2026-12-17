@@ -1,13 +1,21 @@
 export function getBaseUrl(): string {
-  const raw = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_BASE_URL;
+  const explicit = process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_BASE_URL;
+  if (explicit) return explicit.replace(/\/+$/, '');
 
-  if (raw) return raw.replace(/\/$/, '');
-
-  if (process.env.NODE_ENV !== 'production') {
-    return 'http://localhost:3000';
+  // Fall back to the redirect URI origin already configured in .env.local
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI;
+  if (redirectUri) {
+    try {
+      return new URL(redirectUri).origin;
+    } catch {
+      // ignore malformed URL and continue
+    }
   }
 
-  throw new Error(
-    'APP_BASE_URL is not set. Add it to Vercel Environment Variables (Production) and redeploy.'
-  );
+  // Vercel system URLs (available at runtime; may be absent in local build)
+  const vercelUrl =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+  if (vercelUrl) return `https://${vercelUrl.replace(/\/+$/, '')}`;
+
+  return 'http://localhost:3000';
 }
