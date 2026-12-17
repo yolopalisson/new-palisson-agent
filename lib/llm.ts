@@ -21,13 +21,16 @@ export async function generateObjectWithFallback<S extends z.ZodTypeAny>(opts: {
   try {
     const { object } = await generateObject({
       model: primary,
-      schema: opts.schema as any,   // <-- cast here
+      schema: opts.schema as any,
       system: opts.system,
       prompt: opts.prompt,
       maxRetries: 0,
     });
 
-    return { object, usedModel: 'primary' };
+    return {
+      object: object as z.infer<S>,
+      usedModel: 'primary',
+    };
   } catch (primaryErr: any) {
     const primaryError = primaryErr?.message ?? String(primaryErr);
     console.warn('[llm] primary model failed, falling back to Gemini:', primaryError);
@@ -35,13 +38,17 @@ export async function generateObjectWithFallback<S extends z.ZodTypeAny>(opts: {
     try {
       const { object } = await generateObject({
         model: fallback,
-        schema: opts.schema as any,   // <-- cast here
+        schema: opts.schema as any,
         system: opts.system,
         prompt: opts.prompt,
         maxRetries: 0,
       });
 
-      return { object, usedModel: 'fallback', primaryError };
+      return {
+        object: object as z.infer<S>,
+        usedModel: 'fallback',
+        primaryError,
+      };
     } catch (fallbackErr: any) {
       const fallbackError = fallbackErr?.message ?? String(fallbackErr);
       throw new Error(
