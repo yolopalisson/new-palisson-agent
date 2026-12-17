@@ -9,6 +9,7 @@ import { StatusLive } from '@/components/status-live';
 import { Skeleton } from '@/components/skeleton';
 import { DeleteBriefButton } from '@/components/delete-brief-button';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
+import { SearchMetaWarning } from '@/components/search-meta-warning';
 import {
   condensedBriefToText,
   downloadTextFile,
@@ -626,6 +627,8 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                   <h3 className="text-base sm:text-lg font-semibold text-[var(--pal-ink)]">
                     {docTitle}
                   </h3>
+
+                  <SearchMetaWarning meta={p.searchMeta} />
 
                   {p.overview && (
                     <p className="text-sm text-[var(--pal-ink)] leading-relaxed">{p.overview}</p>

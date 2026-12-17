@@ -8,6 +8,16 @@ export function sanitizeFilename(name: string): string {
   return slug || 'research-document';
 }
 
+export function isSafeHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function outreachToText(payload: {
   to?: string;
   cc?: string[] | string | null;
@@ -68,6 +78,12 @@ export function researchToMarkdown(payload: {
   opportunitiesForPalisson?: string[];
   recommendedActions?: string[];
   sources?: { title: string; url: string }[];
+  searchMeta?: {
+    totalQueries: number;
+    succeeded: number;
+    failed: number;
+    failedQueries?: { query: string; error: string }[];
+  };
 }): string {
   const lines: string[] = [];
 
@@ -75,6 +91,13 @@ export function researchToMarkdown(payload: {
     payload.title ||
     (payload.competitor ? `Competitor Research: ${payload.competitor}` : 'Competitor Research');
   lines.push(`# ${title}`, '');
+
+  if (payload.searchMeta && payload.searchMeta.failed > 0) {
+    lines.push(
+      `> Note: ${payload.searchMeta.failed} of ${payload.searchMeta.totalQueries} search queries failed; this document may be incomplete.`,
+      ''
+    );
+  }
 
   if (payload.overview) lines.push('## Overview', '', payload.overview, '');
   if (payload.positioning) lines.push('## Positioning', '', payload.positioning, '');
@@ -105,9 +128,11 @@ export function researchToMarkdown(payload: {
 
   if (payload.sources?.length) {
     lines.push('## Sources', '');
-    payload.sources.forEach((s, i) => {
-      lines.push(`${i + 1}. [${s.title || s.url}](${s.url})`);
-    });
+    payload.sources
+      .filter((s) => isSafeHttpUrl(s.url))
+      .forEach((s, i) => {
+        lines.push(`${i + 1}. [${s.title || s.url}](${s.url})`);
+      });
     lines.push('');
   }
 

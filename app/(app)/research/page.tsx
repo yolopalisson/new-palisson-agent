@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
 import { DeleteResearchButton } from '@/components/delete-research-button';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
+import { SearchMetaWarning } from '@/components/search-meta-warning';
 import { StatusLive } from '@/components/status-live';
 import { downloadTextFile, researchToMarkdown, sanitizeFilename } from '@/lib/format';
 
@@ -30,6 +31,12 @@ type ResearchArtifact = {
     opportunitiesForPalisson?: string[];
     recommendedActions?: string[];
     sources?: { title: string; url: string }[];
+    searchMeta?: {
+      totalQueries: number;
+      succeeded: number;
+      failed: number;
+      failedQueries?: { query: string; error: string }[];
+    };
   };
 };
 
@@ -398,6 +405,8 @@ export default function ResearchPage() {
                       </div>
                     </div>
                   </header>
+
+                  <SearchMetaWarning meta={p.searchMeta} />
 
                   {p.overview && (
                     <div>
