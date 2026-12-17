@@ -8,6 +8,7 @@ import { DeleteResearchButton } from '@/components/delete-research-button';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { SearchMetaWarning } from '@/components/search-meta-warning';
 import { CompareResearchDialog } from '@/components/compare-research-dialog';
+import { QualityScorecard } from '@/components/quality-scorecard';
 import { StatusLive } from '@/components/status-live';
 import { downloadTextFile, researchToMarkdown, sanitizeFilename } from '@/lib/format';
 
@@ -356,7 +357,7 @@ export default function ResearchPage() {
               const isDraft = item.status === 'draft';
 
               const toolbarCount =
-                (isDraft ? 2 : 0) + (hasCompare ? 1 : 0) + 3; // accept/reject + compare + copy/download/delete
+                (isDraft ? 2 : 0) + (hasCompare ? 1 : 0) + 3;
               const deleteFullWidth = toolbarCount % 2 === 1;
 
               return (
@@ -379,7 +380,7 @@ export default function ResearchPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <StatusBadge status={item.status} />
                         <BrandVoiceBadge check={item.brandVoiceCheck} />
-                        <h3 className="text-lg sm:text-xl font-semibold text-[var(--pal-ink)]">
+                        <h3 className="text-lg sm:text-xl font-semibold text-[var(--pal-ink)] break-words">
                           {docTitle}
                         </h3>
                       </div>
@@ -440,6 +441,12 @@ export default function ResearchPage() {
                       </div>
                     </div>
                   </header>
+
+                  <QualityScorecard
+                    type="research"
+                    payload={p}
+                    brandVoiceCheck={item.brandVoiceCheck}
+                  />
 
                   <SearchMetaWarning meta={p.searchMeta} />
 

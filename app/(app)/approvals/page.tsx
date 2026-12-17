@@ -8,6 +8,7 @@ import { CopyButton } from '@/components/copy-button';
 import { DeleteApprovalButton } from '@/components/delete-approval-button';
 import { DraftHistoryDialog, type DraftVersion } from '@/components/draft-history-dialog';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
+import { QualityScorecard } from '@/components/quality-scorecard';
 import { StatusLive } from '@/components/status-live';
 import { outreachToText } from '@/lib/format';
 
@@ -650,7 +651,7 @@ export default function ApprovalsPage() {
               const parsedCc = parseCcInput(form.cc).valid;
               const isBusy = busyId === a.id || savingId === a.id;
 
-              const toolbarCount = 4 + (history.length > 0 ? 1 : 0) + 1; // copy/save/approve/reject + history + delete
+              const toolbarCount = 4 + (history.length > 0 ? 1 : 0) + 1;
               const deleteFullWidth = toolbarCount % 2 === 1;
 
               return (
@@ -757,6 +758,12 @@ export default function ApprovalsPage() {
                     </div>
                   </div>
 
+                  <QualityScorecard
+                    type="outreach"
+                    payload={a.payload}
+                    brandVoiceCheck={a.brandVoiceCheck}
+                  />
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label
@@ -846,7 +853,7 @@ export default function ApprovalsPage() {
                 ? [a.payload.cc.trim()]
                 : [];
 
-            const processedCount = 2 + (history.length > 0 ? 1 : 0); // copy/delete + history
+            const processedCount = 2 + (history.length > 0 ? 1 : 0);
             const deleteFullWidth = processedCount % 2 === 1;
 
             return (
@@ -900,6 +907,12 @@ export default function ApprovalsPage() {
                     </div>
                   </div>
                 </div>
+
+                <QualityScorecard
+                  type="outreach"
+                  payload={a.payload}
+                  brandVoiceCheck={a.brandVoiceCheck}
+                />
 
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <div>

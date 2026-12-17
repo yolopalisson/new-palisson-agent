@@ -11,6 +11,7 @@ import { DeleteBriefButton } from '@/components/delete-brief-button';
 import { EditBriefDialog } from '@/components/edit-brief-dialog';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { SearchMetaWarning } from '@/components/search-meta-warning';
+import { QualityScorecard } from '@/components/quality-scorecard';
 import {
   condensedBriefToText,
   downloadTextFile,
@@ -383,6 +384,11 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                   </div>
                 )}
               </div>
+              <QualityScorecard
+                type="recommendation"
+                payload={a.payload}
+                brandVoiceCheck={a.brandVoiceCheck}
+              />
               <p className="text-sm text-[var(--pal-ink)]">{a.payload.summary}</p>
               <ul className="space-y-2">
                 {(a.payload.actions ?? []).map((act: any, i: number) => (
@@ -504,7 +510,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                 className="pal-card p-5 space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                  <span className="text-sm font-semibold text-[var(--pal-ink)]">
+                  <span className="text-sm font-semibold text-[var(--pal-ink)] break-words">
                     {a.payload.subject}
                   </span>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -517,6 +523,12 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                     />
                   </div>
                 </div>
+
+                <QualityScorecard
+                  type="outreach"
+                  payload={a.payload}
+                  brandVoiceCheck={a.brandVoiceCheck}
+                />
 
                 <p className="text-xs pal-muted">To: {a.payload.to}</p>
 
@@ -629,9 +641,15 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                     </div>
                   </div>
 
-                  <h3 className="text-base sm:text-lg font-semibold text-[var(--pal-ink)]">
+                  <h3 className="text-base sm:text-lg font-semibold text-[var(--pal-ink)] break-words">
                     {docTitle}
                   </h3>
+
+                  <QualityScorecard
+                    type="research"
+                    payload={p}
+                    brandVoiceCheck={a.brandVoiceCheck}
+                  />
 
                   <SearchMetaWarning meta={p.searchMeta} />
 
@@ -774,6 +792,11 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                   </div>
                 </div>
               </div>
+              <QualityScorecard
+                type="condensed_brief"
+                payload={a.payload}
+                brandVoiceCheck={a.brandVoiceCheck}
+              />
               <p className="text-sm text-[var(--pal-ink)]">{a.payload.summary}</p>
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">
