@@ -210,13 +210,13 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
           </h1>
           <p className="text-sm pal-muted mt-1">Status: {brief.status}</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-row sm:w-auto">
           <button
             type="button"
             onClick={runCondense}
             disabled={!!busy}
             aria-busy={busy === 'condense'}
-            className="w-full sm:w-auto pal-btn-primary pal-focus"
+            className="w-full sm:w-auto pal-btn-primary pal-focus px-3 sm:px-4 text-[13px] sm:text-sm"
           >
             {busy === 'condense' ? (
               <>
@@ -232,7 +232,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
             onClick={runRecommend}
             disabled={!!busy}
             aria-busy={busy === 'recommend'}
-            className="w-full sm:w-auto pal-btn-secondary pal-focus"
+            className="w-full sm:w-auto pal-btn-secondary pal-focus px-3 sm:px-4 text-[13px] sm:text-sm"
           >
             {busy === 'recommend' ? (
               <>
@@ -243,7 +243,9 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               'Suggest next actions'
             )}
           </button>
-          <DeleteBriefButton briefId={brief.id} briefTitle={brief.title} />
+          <div className="col-span-2 sm:contents">
+            <DeleteBriefButton briefId={brief.id} briefTitle={brief.title} />
+          </div>
         </div>
       </header>
 
@@ -341,12 +343,12 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                   </span>
                 </div>
                 {a.status === 'draft' && (
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:items-center sm:w-auto">
                     <button
                       type="button"
                       onClick={() => reviewVariant(a.id, 'accept')}
                       disabled={actingId === a.id}
-                      className="pal-btn-compact pal-btn-primary pal-focus"
+                      className="pal-btn-compact pal-btn-primary pal-focus w-full sm:w-auto"
                     >
                       {actingId === a.id ? 'Working…' : 'Accept variant'}
                     </button>
@@ -354,7 +356,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                       type="button"
                       onClick={() => reviewVariant(a.id, 'reject')}
                       disabled={actingId === a.id}
-                      className="pal-btn-compact pal-btn-secondary pal-focus"
+                      className="pal-btn-compact pal-btn-secondary pal-focus w-full sm:w-auto"
                     >
                       Reject
                     </button>
@@ -558,14 +560,14 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                     {new Date(a.createdAt).toLocaleString()}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:items-center sm:w-auto">
                   {a.status === 'draft' && (
                     <>
                       <button
                         type="button"
                         onClick={() => reviewVariant(a.id, 'accept')}
                         disabled={actingId === a.id}
-                        className="pal-btn-compact pal-btn-primary pal-focus"
+                        className="pal-btn-compact pal-btn-primary pal-focus w-full sm:w-auto"
                       >
                         {actingId === a.id ? 'Working…' : 'Accept variant'}
                       </button>
@@ -573,17 +575,20 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                         type="button"
                         onClick={() => reviewVariant(a.id, 'reject')}
                         disabled={actingId === a.id}
-                        className="pal-btn-compact pal-btn-secondary pal-focus"
+                        className="pal-btn-compact pal-btn-secondary pal-focus w-full sm:w-auto"
                       >
                         Reject
                       </button>
                     </>
                   )}
-                  <CopyButton
-                    text={condensedBriefToText(a.payload)}
-                    label="Copy summary"
-                    copiedLabel="Copied summary"
-                  />
+                  <div className="col-span-2 sm:contents">
+                    <CopyButton
+                      text={condensedBriefToText(a.payload)}
+                      label="Copy summary"
+                      copiedLabel="Copied summary"
+                      fullWidth
+                    />
+                  </div>
                 </div>
               </div>
               <p className="text-sm text-[var(--pal-ink)]">{a.payload.summary}</p>

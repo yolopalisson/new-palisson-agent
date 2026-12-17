@@ -582,7 +582,7 @@ export default function ApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                    <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:items-center sm:w-auto">
                       <CopyButton
                         text={outreachToText({
                           ...a.payload,
@@ -591,6 +591,8 @@ export default function ApprovalsPage() {
                         })}
                         label="Copy email"
                         copiedLabel="Copied email"
+                        size="md"
+                        fullWidth
                       />
                       <button
                         type="button"
@@ -611,7 +613,7 @@ export default function ApprovalsPage() {
                         type="button"
                         onClick={() => openSendConfirm(a.id)}
                         disabled={busyId === a.id || savingId === a.id}
-                        className="pal-btn-primary pal-focus w-full sm:w-auto"
+                        className="pal-btn-primary pal-focus col-span-2 w-full sm:col-span-1 sm:w-auto"
                       >
                         {busyId === a.id ? (
                           <>
@@ -757,11 +759,12 @@ export default function ApprovalsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:items-center sm:w-auto">
                     <CopyButton
                       text={outreachToText(a.payload)}
                       label="Copy email"
                       copiedLabel="Copied email"
+                      fullWidth
                     />
                     <DeleteApprovalButton
                       artifactId={a.id}

@@ -1,14 +1,16 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy } from 'lucide-react';
+import { AlertCircle, Check, Copy } from 'lucide-react';
 
 type Props = {
   text: string;
   label?: string;
   copiedLabel?: string;
   className?: string;
+  fullWidth?: boolean;
+  size?: 'compact' | 'md';
 };
 
 async function copyToClipboard(text: string): Promise<boolean> {
@@ -41,9 +43,17 @@ export function CopyButton({
   label = 'Copy',
   copiedLabel = 'Copied',
   className = '',
+  fullWidth = false,
+  size = 'compact',
 }: Props) {
   const [state, setState] = useState<'idle' | 'copied' | 'error'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
 
   async function onCopy() {
     if (timer.current) clearTimeout(timer.current);
@@ -52,17 +62,28 @@ export function CopyButton({
     timer.current = setTimeout(() => setState('idle'), 2000);
   }
 
+  const sizeClass =
+    size === 'md' ? 'pal-btn-secondary' : 'pal-btn-compact pal-btn-secondary';
+  const widthClass = fullWidth ? 'w-full sm:w-auto' : '';
+  const iconClass = size === 'md' ? 'w-4 h-4' : 'w-3.5 h-3.5';
+
   return (
-    <span className="inline-flex items-center gap-2">
+    <span
+      className={`inline-flex items-center gap-2 ${
+        fullWidth ? 'w-full sm:w-auto' : ''
+      }`}
+    >
       <button
         type="button"
         onClick={onCopy}
         aria-label={label}
-        className={`pal-btn-compact pal-btn-secondary pal-focus ${className}`}
+        className={`${sizeClass} pal-focus ${widthClass} ${
+          state === 'error' ? 'text-[var(--pal-danger-text)]' : ''
+        } ${className}`}
       >
         <AnimatePresence initial={false} mode="wait">
           <motion.span
-            key={state === 'copied' ? 'check' : 'copy'}
+            key={state === 'copied' ? 'check' : state === 'error' ? 'error' : 'copy'}
             initial={{ scale: 0.7, opacity: 0, rotate: -8 }}
             animate={{ scale: 1, opacity: 1, rotate: 0 }}
             exit={{ scale: 0.7, opacity: 0 }}
@@ -71,13 +92,21 @@ export function CopyButton({
             aria-hidden="true"
           >
             {state === 'copied' ? (
-              <Check className="w-3.5 h-3.5 text-[var(--pal-brand)]" />
+              <Check className={`${iconClass} text-[var(--pal-brand)]`} />
+            ) : state === 'error' ? (
+              <AlertCircle className={iconClass} />
             ) : (
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className={iconClass} />
             )}
           </motion.span>
         </AnimatePresence>
-        <span>{state === 'copied' ? copiedLabel : label}</span>
+        <span>
+          {state === 'copied'
+            ? copiedLabel
+            : state === 'error'
+              ? 'Copy failed'
+              : label}
+        </span>
       </button>
 
       <span role="status" aria-live="polite" className="sr-only">
@@ -87,10 +116,6 @@ export function CopyButton({
             ? 'Copy failed. Select the text and copy manually.'
             : ''}
       </span>
-
-      {state === 'error' && (
-        <span className="text-xs text-[var(--pal-danger-text)]">Copy failed</span>
-      )}
     </span>
   );
 }

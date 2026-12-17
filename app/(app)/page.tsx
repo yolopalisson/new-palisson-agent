@@ -162,7 +162,7 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-row sm:w-auto">
           <Link href="/briefs" className="pal-btn-primary pal-focus w-full sm:w-auto">
             New brief
           </Link>

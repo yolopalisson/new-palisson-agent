@@ -282,7 +282,7 @@ export default function ResearchPage() {
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                    <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:items-center">
                       {item.status === 'draft' && (
                         <>
                           <button
@@ -303,7 +303,12 @@ export default function ResearchPage() {
                           </button>
                         </>
                       )}
-                      <CopyButton text={markdown} label="Copy Markdown" copiedLabel="Copied Markdown" />
+                      <CopyButton
+                        text={markdown}
+                        label="Copy Markdown"
+                        copiedLabel="Copied Markdown"
+                        fullWidth
+                      />
                       <button
                         type="button"
                         onClick={() => downloadTextFile(filename, markdown)}
@@ -311,11 +316,13 @@ export default function ResearchPage() {
                       >
                         Download .md
                       </button>
-                      <DeleteResearchButton
-                        artifactId={item.id}
-                        title={docTitle}
-                        onDeleted={handleDeleted}
-                      />
+                      <div className="col-span-2 sm:contents">
+                        <DeleteResearchButton
+                          artifactId={item.id}
+                          title={docTitle}
+                          onDeleted={handleDeleted}
+                        />
+                      </div>
                     </div>
                   </header>
 
