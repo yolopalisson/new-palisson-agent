@@ -1,20 +1,3 @@
-import { generateObject } from 'ai';
-import type { LanguageModel } from 'ai';
-import type { z } from 'zod';
-import { deepseekChat, geminiFlash } from '@/lib/models';
-
-export type FallbackGeneration<T> = {
-  object: T;
-  usedModel: 'primary' | 'fallback';
-  primaryError?: string;
-};
-
-/**
- * Structured generation with automatic fallback.
- * Default: DeepSeek primary, Gemini fallback.
- * Any failure on the primary (402 balance, 401 auth, 429 rate limit,
- * schema mismatch, timeout) retries once with the fallback model.
- */
 export async function generateObjectWithFallback<S extends z.ZodType>(opts: {
   schema: S;
   system?: string;
@@ -31,6 +14,7 @@ export async function generateObjectWithFallback<S extends z.ZodType>(opts: {
       schema: opts.schema,
       system: opts.system,
       prompt: opts.prompt,
+      maxRetries: 0,
     });
     return { object, usedModel: 'primary' };
   } catch (primaryErr: any) {
@@ -43,6 +27,7 @@ export async function generateObjectWithFallback<S extends z.ZodType>(opts: {
         schema: opts.schema,
         system: opts.system,
         prompt: opts.prompt,
+        maxRetries: 0,
       });
       return { object, usedModel: 'fallback', primaryError };
     } catch (fallbackErr: any) {

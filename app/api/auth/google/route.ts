@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getSession } from '@/lib/auth';
+import { getBaseUrl } from '@/lib/base-url';
 
-const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000';
+const BASE = getBaseUrl();
 
 export async function GET() {
   const session = await getSession();

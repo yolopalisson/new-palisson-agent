@@ -7,6 +7,7 @@ import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
 import { geminiFlash } from '@/lib/models';
 import { generateObjectWithFallback } from '@/lib/llm';
+import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 
 export const BriefPayloadSchema = z.object({
   title: z.string().describe('Short descriptive title for the brief'),
@@ -29,14 +30,18 @@ export const CondensedBriefSchema = z.object({
   recommendedFocus: z.string().describe('The single most important next focus area'),
 });
 
-const BRAND_VOICE = process.env.BRAND_VOICE ?? 'Palisson Tech & Media';
-
 /** Turn a rough prompt into a structured brief — Gemini. */
 export async function createBriefFromPrompt(input: string, userId: string) {
+  const brand = await getBrandVoice(userId);
+
   const { object } = await generateObject({
     model: geminiFlash,
     schema: BriefPayloadSchema,
-    system: `You are a marketing brief editor for: ${BRAND_VOICE}\nConvert rough instructions into a crisp structured marketing brief. Keep constraints and KPIs literal; never invent numbers not present in the input.`,
+    system: [
+      'You are a marketing brief editor for the studio below.',
+      formatBrandVoiceForPrompt(brand),
+      'Convert rough instructions into a crisp structured marketing brief. Keep constraints and KPIs literal; never invent numbers not present in the input.',
+    ].join('\n\n'),
     prompt: input,
   });
 
@@ -64,9 +69,15 @@ export async function condenseBrief(briefId: string, userId: string) {
   const brief = await db.query.briefs.findFirst({ where: eq(briefs.id, briefId) });
   if (!brief) throw new Error('Brief not found');
 
+  const brand = await getBrandVoice(userId);
+
   const { object, usedModel, primaryError } = await generateObjectWithFallback({
     schema: CondensedBriefSchema,
-    system: 'You condense marketing briefs. Preserve every constraint and KPI verbatim. Be concise and factual.',
+    system: [
+      'You condense marketing briefs. Preserve every constraint and KPI verbatim. Be concise and factual.',
+      '',
+      formatBrandVoiceForPrompt(brand),
+    ].join('\n'),
     prompt: `Brief JSON:\n${JSON.stringify(brief.payload, null, 2)}`,
   });
 

@@ -8,14 +8,13 @@ import { sha256 } from '@/lib/crypto';
 import { geminiFlash } from '@/lib/models';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { requiresHumanApproval } from '@/lib/policy';
+import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 
 export const OutreachSchema = z.object({
   subject: z.string().describe('Plain, honest email subject line under 70 characters'),
   body: z.string().describe('Plain-text outreach email ending with a clear next step'),
   rationale: z.string().describe('Why this message is appropriate for this recipient and brief'),
 });
-
-const BRAND_VOICE = process.env.BRAND_VOICE ?? 'Palisson Tech & Media';
 
 export async function draftOutreach(input: {
   briefId: string;
@@ -27,13 +26,19 @@ export async function draftOutreach(input: {
   const [brief] = await db.select().from(briefs).where(eq(briefs.id, input.briefId)).limit(1);
   if (!brief) throw new Error('Brief not found');
 
-  const snapshot = await getAnalyticsSnapshot(input.userId);
+  const [snapshot, brand] = await Promise.all([
+    getAnalyticsSnapshot(input.userId),
+    getBrandVoice(input.userId),
+  ]);
 
   const { object } = await generateObject({
     model: geminiFlash,
     schema: OutreachSchema,
-    system: `You write outreach emails for: ${BRAND_VOICE}
-Rules: plainspoken, no hype, no fabricated claims or metrics, no fake familiarity. Write in plain text only (no markdown syntax). Keep the subject concise (under 70 characters) and the email short enough to read in under 45 seconds. End with one clear next step. Do not claim analytics numbers that are not present in the provided snapshot.`,
+    system: [
+      'You write outreach emails for the studio below.',
+      formatBrandVoiceForPrompt(brand),
+      'Rules: follow the brand voice and avoid all banned phrases. No hype, no fabricated claims or metrics, no fake familiarity. Write in plain text only (no markdown syntax). Keep the subject concise (under 70 characters) and the email short enough to read in under 45 seconds. End with one clear next step. Do not claim analytics numbers that are not present in the provided snapshot.',
+    ].join('\n\n'),
     prompt: JSON.stringify(
       {
         brief: brief.payload,

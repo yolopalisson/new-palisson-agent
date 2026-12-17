@@ -6,13 +6,16 @@ const COOKIE = 'palisson_session';
 
 const PUBLIC_PREFIXES = ['/login', '/api/auth'];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
   if (PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
     return NextResponse.next();
   }
+
   const token = req.cookies.get(COOKIE)?.value;
   if (!token) return NextResponse.redirect(new URL('/login', req.url));
+
   try {
     await jwtVerify(token, SECRET);
     return NextResponse.next();

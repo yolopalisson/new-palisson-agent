@@ -13,6 +13,7 @@ export const NAV_ITEMS = [
   { href: '/briefs', label: 'Briefs' },
   { href: '/approvals', label: 'Approvals' },
   { href: '/research', label: 'Research' },
+  { href: '/brand-voice', label: 'Brand voice' },
   { href: '/audit', label: 'Audit' },
 ];
 

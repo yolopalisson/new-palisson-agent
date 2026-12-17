@@ -47,3 +47,15 @@ export const auditLog = pgTable('audit_log', {
   metadata: jsonb('metadata').$type<Record<string, unknown>>(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({ createdIdx: index('audit_created_idx').on(t.createdAt) }));
+
+export const brandVoice = pgTable('brand_voice', {
+  userId: text('user_id').primaryKey(),
+  name: text('name').notNull().default('Palisson Tech & Media'),
+  summary: text('summary').notNull(),
+  attributes: jsonb('attributes').$type<string[]>().notNull().default([]),
+  bannedPhrases: jsonb('banned_phrases').$type<string[]>().notNull().default([]),
+  proofPoints: jsonb('proof_points').$type<string[]>().notNull().default([]),
+  website: text('website'),
+  defaultSignature: text('default_signature'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});

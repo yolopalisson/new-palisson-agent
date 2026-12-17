@@ -6,6 +6,7 @@ import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
 import { generateObjectWithFallback } from '@/lib/llm';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
+import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 
 export const RecommendationSchema = z.object({
   summary: z.string().describe('Two-sentence overview of what the brief needs next'),
@@ -27,12 +28,18 @@ export async function recommendActions(briefId: string, userId: string) {
   const [brief] = await db.select().from(briefs).where(eq(briefs.id, briefId)).limit(1);
   if (!brief) throw new Error('Brief not found');
 
-  const snapshot = await getAnalyticsSnapshot(userId);
+  const [snapshot, brand] = await Promise.all([
+    getAnalyticsSnapshot(userId),
+    getBrandVoice(userId),
+  ]);
 
   const { object, usedModel, primaryError } = await generateObjectWithFallback({
     schema: RecommendationSchema,
-    system:
-      'You are a pragmatic marketing strategist for Palisson Tech & Media. Suggest concrete next actions grounded only in the brief and any analytics provided. Never invent metrics, traffic numbers, or client names. Be direct and practical.',
+    system: [
+      'You are a pragmatic marketing strategist for the studio below.',
+      formatBrandVoiceForPrompt(brand),
+      'Suggest concrete next actions grounded only in the brief and any analytics provided. Never invent metrics, traffic numbers, or client names. Be direct and practical.',
+    ].join('\n\n'),
     prompt: JSON.stringify(
       {
         brief: brief.payload,
