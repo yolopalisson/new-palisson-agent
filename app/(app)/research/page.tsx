@@ -7,6 +7,7 @@ import { CopyButton } from '@/components/copy-button';
 import { DeleteResearchButton } from '@/components/delete-research-button';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { SearchMetaWarning } from '@/components/search-meta-warning';
+import { CompareResearchDialog } from '@/components/compare-research-dialog';
 import { StatusLive } from '@/components/status-live';
 import { downloadTextFile, researchToMarkdown, sanitizeFilename } from '@/lib/format';
 
@@ -52,6 +53,13 @@ function StatusBadge({ status }: { status: string }) {
       {status}
     </span>
   );
+}
+
+function groupKey(item: ResearchArtifact): string {
+  const p = item.payload ?? {};
+  const competitor = (p.competitor ?? '').trim().toLowerCase();
+  const title = (p.title ?? '').trim().toLowerCase();
+  return competitor || title || item.id;
 }
 
 export default function ResearchPage() {
@@ -119,6 +127,17 @@ export default function ResearchPage() {
       );
     });
   }, [items, query, statusFilter]);
+
+  const variantsByGroup = useMemo(() => {
+    const map = new Map<string, ResearchArtifact[]>();
+    for (const item of items) {
+      const key = groupKey(item);
+      const list = map.get(key) ?? [];
+      list.push(item);
+      map.set(key, list);
+    }
+    return map;
+  }, [items]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -332,6 +351,13 @@ export default function ResearchPage() {
               const markdown = researchToMarkdown(p);
               const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
               const docTitle = p.title ?? p.competitor ?? 'Research document';
+              const groupVariants = variantsByGroup.get(groupKey(item)) ?? [item];
+              const hasCompare = groupVariants.length > 1;
+              const isDraft = item.status === 'draft';
+
+              const toolbarCount =
+                (isDraft ? 2 : 0) + (hasCompare ? 1 : 0) + 3; // accept/reject + compare + copy/download/delete
+              const deleteFullWidth = toolbarCount % 2 === 1;
 
               return (
                 <motion.article
@@ -363,7 +389,7 @@ export default function ResearchPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:items-center">
-                      {item.status === 'draft' && (
+                      {isDraft && (
                         <>
                           <button
                             type="button"
@@ -383,6 +409,14 @@ export default function ResearchPage() {
                           </button>
                         </>
                       )}
+
+                      {hasCompare && (
+                        <CompareResearchDialog
+                          variants={groupVariants}
+                          initialId={item.id}
+                        />
+                      )}
+
                       <CopyButton
                         text={markdown}
                         label="Copy Markdown"
@@ -396,7 +430,8 @@ export default function ResearchPage() {
                       >
                         Download .md
                       </button>
-                      <div className="col-span-2 sm:contents">
+
+                      <div className={deleteFullWidth ? 'col-span-2 sm:contents' : 'sm:contents'}>
                         <DeleteResearchButton
                           artifactId={item.id}
                           title={docTitle}
