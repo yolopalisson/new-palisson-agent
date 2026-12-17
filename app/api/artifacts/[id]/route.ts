@@ -84,3 +84,43 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   return NextResponse.json(updated);
 }
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  const [artifact] = await db.select().from(artifacts).where(eq(artifacts.id, id)).limit(1);
+  if (!artifact) return NextResponse.json({ error: 'Artifact not found' }, { status: 404 });
+  if (artifact.userId !== USER_ID) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  if (artifact.type !== 'research') {
+    return NextResponse.json(
+      { error: 'Only research documents can be deleted here.' },
+      { status: 400 }
+    );
+  }
+
+  const payload = (artifact.payload ?? {}) as any;
+
+  await db
+    .delete(artifacts)
+    .where(
+      and(
+        eq(artifacts.id, id),
+        eq(artifacts.userId, USER_ID),
+        eq(artifacts.type, 'research')
+      )
+    );
+
+  await writeAudit({
+    userId: USER_ID,
+    actor: 'user:palisson',
+    action: 'delete_research',
+    targetType: 'artifact',
+    targetId: id,
+    metadata: {
+      competitor: payload.competitor ?? null,
+      title: payload.title ?? null,
+    },
+  });
+
+  return new NextResponse(null, { status: 204 });
+}

@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
+import { DeleteResearchButton } from '@/components/delete-research-button';
 import { StatusLive } from '@/components/status-live';
 import { downloadTextFile, researchToMarkdown, sanitizeFilename } from '@/lib/format';
 
@@ -133,6 +134,10 @@ export default function ResearchPage() {
     );
   }
 
+  function handleDeleted(deletedId: string) {
+    setItems((prev) => prev.filter((item) => item.id !== deletedId));
+  }
+
   return (
     <div className="space-y-8">
       <StatusLive message={status} />
@@ -247,6 +252,7 @@ export default function ResearchPage() {
               const p = item.payload ?? {};
               const markdown = researchToMarkdown(p);
               const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
+              const docTitle = p.title ?? p.competitor ?? 'Research document';
 
               return (
                 <motion.article
@@ -268,7 +274,7 @@ export default function ResearchPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <StatusBadge status={item.status} />
                         <h3 className="text-lg sm:text-xl font-semibold text-[var(--pal-ink)]">
-                          {p.title ?? p.competitor ?? 'Research document'}
+                          {docTitle}
                         </h3>
                       </div>
                       <p className="text-xs pal-muted mt-1">
@@ -305,6 +311,11 @@ export default function ResearchPage() {
                       >
                         Download .md
                       </button>
+                      <DeleteResearchButton
+                        artifactId={item.id}
+                        title={docTitle}
+                        onDeleted={handleDeleted}
+                      />
                     </div>
                   </header>
 
