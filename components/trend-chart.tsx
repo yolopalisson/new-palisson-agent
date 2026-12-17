@@ -24,8 +24,17 @@ function buildPoints(values: number[], width: number, height: number) {
   return { pts, max };
 }
 
-export function TrendChart({ trend }: { trend: TrendPoint[] }) {
+export function TrendChart({
+  trend,
+  rangeDays,
+}: {
+  trend: TrendPoint[];
+  rangeDays?: number;
+}) {
   if (!trend || trend.length === 0) return null;
+
+  const n = trend.length;
+  const dayCount = rangeDays ?? n;
 
   const totalSessions = trend.reduce((s, r) => s + r.sessions, 0);
   const totalConversions = trend.reduce((s, r) => s + r.conversions, 0);
@@ -50,7 +59,6 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
     plotH
   );
 
-  const n = trend.length;
   const labelIndices = Array.from(
     new Set([0, Math.floor((n - 1) / 2), n - 1])
   ).filter((i) => i >= 0 && i < n);
@@ -70,7 +78,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
       <figcaption className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-[var(--pal-ink)]">
-            28-day sessions &amp; conversions
+            {dayCount}-day sessions &amp; conversions
           </h3>
           <p className="text-xs pal-muted mt-0.5">
             {totalSessions.toLocaleString('en-ZA')} sessions ·{' '}
@@ -108,7 +116,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
             viewBox={`0 0 ${svgW} ${svgH}`}
             className="block w-full max-w-full h-auto"
             role="img"
-            aria-label={`Sessions over the last ${n} days, totalling ${totalSessions.toLocaleString('en-ZA')}`}
+            aria-label={`Sessions over the last ${dayCount} days, totalling ${totalSessions.toLocaleString('en-ZA')}`}
           >
             <line
               x1={padL}
@@ -149,7 +157,7 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
             viewBox={`0 0 ${svgW} ${svgH}`}
             className="block w-full max-w-full h-auto"
             role="img"
-            aria-label={`Conversions over the last ${n} days, totalling ${totalConversions.toLocaleString('en-ZA')}`}
+            aria-label={`Conversions over the last ${dayCount} days, totalling ${totalConversions.toLocaleString('en-ZA')}`}
           >
             <line
               x1={padL}
@@ -201,10 +209,11 @@ export function TrendChart({ trend }: { trend: TrendPoint[] }) {
         </div>
       </div>
 
-      {/* Wrapper div is required: sr-only directly on a <table> can still expand layout width */}
       <div className="sr-only">
         <table>
-          <caption>Daily sessions and conversions for the last {n} days</caption>
+          <caption>
+            Daily sessions and conversions for the last {dayCount} days
+          </caption>
           <thead>
             <tr>
               <th scope="col">Date</th>

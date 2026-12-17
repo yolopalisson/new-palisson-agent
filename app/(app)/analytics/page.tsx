@@ -6,6 +6,7 @@ import { USER_ID } from '@/lib/auth';
 import {
   channelPerformance,
   conversionTrend,
+  type AnalyticsRangeDays,
   type ChannelRow,
   type TrendRow,
 } from '@/lib/ga4/queries';
@@ -17,12 +18,26 @@ import { TrendChart } from '@/components/trend-chart';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
+const RANGE_OPTIONS: { days: AnalyticsRangeDays; label: string }[] = [
+  { days: 7, label: '7 days' },
+  { days: 28, label: '28 days' },
+  { days: 90, label: '90 days' },
+];
+
+function parseRange(raw?: string): AnalyticsRangeDays {
+  if (raw === '7') return 7;
+  if (raw === '90') return 90;
+  return 28;
+}
+
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ connected?: string; error?: string }>;
+  searchParams: Promise<{ connected?: string; error?: string; range?: string }>;
 }) {
   const sp = await searchParams;
+  const rangeDays = parseRange(sp.range);
+
   const [tokenRow] = await db
     .select()
     .from(tokens)
@@ -75,8 +90,8 @@ export default async function AnalyticsPage({
 
   try {
     [channels, trend] = await Promise.all([
-      channelPerformance(USER_ID),
-      conversionTrend(USER_ID),
+      channelPerformance(USER_ID, rangeDays),
+      conversionTrend(USER_ID, rangeDays),
     ]);
   } catch (e: any) {
     err = e?.message ?? 'Failed to load GA4 data';
@@ -120,7 +135,7 @@ export default async function AnalyticsPage({
             Analytics
           </h1>
           <p className="pal-muted mt-1 text-sm">
-            Last 28 days · GA4 property {process.env.GA4_PROPERTY_ID}
+            Last {rangeDays} days · GA4 property {process.env.GA4_PROPERTY_ID}
           </p>
         </div>
 
@@ -158,20 +173,46 @@ export default async function AnalyticsPage({
       )}
 
       {!err && (
+        <nav
+          aria-label="Date range"
+          className="pal-enter flex flex-wrap items-center gap-1"
+          style={{ animationDelay: '40ms' }}
+        >
+          {RANGE_OPTIONS.map((opt) => {
+            const active = rangeDays === opt.days;
+            return (
+              <Link
+                key={opt.days}
+                href={`/analytics?range=${opt.days}`}
+                aria-current={active ? 'true' : undefined}
+                className={`inline-flex items-center min-h-9 px-3 py-1.5 rounded-lg text-sm pal-focus transition-colors ${
+                  active
+                    ? 'bg-[var(--pal-brand-soft)] text-[var(--pal-brand-ink)] font-semibold'
+                    : 'text-[var(--pal-ink)] hover:bg-[var(--pal-neutral-soft)]'
+                }`}
+              >
+                {opt.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
+      {!err && (
         <section
-          aria-label="28-day summary"
+          aria-label={`${rangeDays}-day summary`}
           className="pal-enter grid grid-cols-1 sm:grid-cols-3 gap-4"
           style={{ animationDelay: '60ms' }}
         >
           <article className="pal-card p-5 min-w-0">
-            <h2 className="pal-eyebrow">Sessions (28d)</h2>
+            <h2 className="pal-eyebrow">Sessions ({rangeDays}d)</h2>
             <p className="text-3xl font-semibold text-[var(--pal-ink)] mt-2 tabular-nums">
               <CountUp value={totalSessions} />
             </p>
           </article>
 
           <article className="pal-card p-5 min-w-0">
-            <h2 className="pal-eyebrow">Conversions (28d)</h2>
+            <h2 className="pal-eyebrow">Conversions ({rangeDays}d)</h2>
             <p className="text-3xl font-semibold text-[var(--pal-ink)] mt-2 tabular-nums">
               <CountUp value={totalConversions} />
             </p>
@@ -198,7 +239,7 @@ export default async function AnalyticsPage({
           >
             Trend
           </h2>
-          <TrendChart trend={trend} />
+          <TrendChart trend={trend} rangeDays={rangeDays} />
         </section>
       )}
 
@@ -222,7 +263,7 @@ export default async function AnalyticsPage({
         >
           <table className="w-full min-w-[620px] text-sm">
             <caption className="sr-only">
-              Channel performance for the last 28 days, sorted by conversions
+              Channel performance for the last {rangeDays} days, sorted by conversions
             </caption>
             <thead className="bg-[rgba(246,244,239,0.74)] text-[var(--pal-ink)] border-b border-[var(--pal-border)]">
               <tr>
@@ -265,7 +306,7 @@ export default async function AnalyticsPage({
               {channels.length === 0 && (
                 <tr>
                   <td colSpan={4} className="px-4 py-8 text-center pal-muted">
-                    No data yet for the last 28 days.
+                    No data yet for the last {rangeDays} days.
                   </td>
                 </tr>
               )}

@@ -4,6 +4,7 @@ import { tokens } from '@/lib/db/schema';
 import {
   channelPerformance,
   conversionTrend,
+  type AnalyticsRangeDays,
   type ChannelRow,
   type TrendRow,
 } from './queries';
@@ -31,7 +32,8 @@ export type AnalyticsSnapshot =
   | { connected: true; channels: ChannelRow[]; trend: TrendRow[] };
 
 export async function getAnalyticsSnapshot(
-  userId: string
+  userId: string,
+  days: AnalyticsRangeDays = 28
 ): Promise<AnalyticsSnapshot> {
   const [tokenRow] = await db
     .select()
@@ -43,7 +45,7 @@ export async function getAnalyticsSnapshot(
 
   try {
     const [channels, trend] = await withTimeout(
-      Promise.all([channelPerformance(userId), conversionTrend(userId)]),
+      Promise.all([channelPerformance(userId, days), conversionTrend(userId, days)]),
       GA4_TIMEOUT_MS
     );
     return { connected: true, channels, trend };
