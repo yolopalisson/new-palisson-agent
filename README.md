@@ -206,7 +206,7 @@ This means even if a future code path were compromised, the only GA4 capability 
 | **Auth (Google)** | **Google OAuth 2.0 Authorization Code + PKCE** via `google-auth-library` (`OAuth2Client`) | PKCE avoids sending the client secret in a redirect. Only the `analytics.readonly` scope is requested. |
 | **GA4** | **`@google-analytics/data`** (Analytics Data API v1beta) | Official Node client. Wrapped in a chokepoint (`lib/ga4/client.ts`) that limits RPCs and pins the property ID. |
 | **LLM SDK** | **Vercel AI SDK** (`ai`) + `@ai-sdk/google` + `@ai-sdk/deepseek` | One typed `generateObject` interface over two providers; Zod-backed structured output; easy provider swap behind `lib/models.ts`. |
-| **Primary model (structured)** | **Gemini 3.5 Flash** (`gemini-2.5-flash`) | Fast, cheap, reliable JSON output for brief creation, outreach drafting, and competitor synthesis. |
+| **Primary model (structured)** | **Gemini 3.5 Flash** (`gemini-3.5-flash`) | Fast, cheap, reliable JSON output for brief creation, outreach drafting, and competitor synthesis. |
 | **Primary model (reasoning)** | **DeepSeek Chat** (`deepseek-chat`) | Strong reasoning for condensing and ranking recommendations. Falls back to Gemini on any error (including `402 Insufficient Balance`). |
 | **Fallback wrapper** | `lib/llm.ts` (`generateObjectWithFallback`) | Tries DeepSeek; on any failure retries with Gemini once. Records `metadata.model = "primary" \| "fallback"` in the audit log so fallbacks are visible. |
 | **Validation** | **Zod** | Model outputs, API request bodies, email format checks, URL scheme checks. |
