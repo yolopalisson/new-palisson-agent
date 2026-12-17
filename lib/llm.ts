@@ -8,12 +8,6 @@ export type FallbackGeneration<T> = {
   primaryError?: string;
 };
 
-/**
- * Structured generation with automatic fallback.
- * Default: DeepSeek primary, Gemini fallback.
- * Any failure on the primary (402 balance, 401 auth, 429 rate limit,
- * schema mismatch, timeout) retries once with the fallback model.
- */
 export async function generateObjectWithFallback<S extends z.ZodTypeAny>(opts: {
   schema: S;
   system?: string;
@@ -27,7 +21,7 @@ export async function generateObjectWithFallback<S extends z.ZodTypeAny>(opts: {
   try {
     const { object } = await generateObject({
       model: primary,
-      schema: opts.schema,
+      schema: opts.schema as any,   // <-- cast here
       system: opts.system,
       prompt: opts.prompt,
       maxRetries: 0,
@@ -41,7 +35,7 @@ export async function generateObjectWithFallback<S extends z.ZodTypeAny>(opts: {
     try {
       const { object } = await generateObject({
         model: fallback,
-        schema: opts.schema,
+        schema: opts.schema as any,   // <-- cast here
         system: opts.system,
         prompt: opts.prompt,
         maxRetries: 0,
