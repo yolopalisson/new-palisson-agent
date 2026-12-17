@@ -166,3 +166,90 @@ export function formatBrandVoiceForPrompt(profile: BrandVoiceProfile): string {
 
   return lines.join('\n');
 }
+
+export type BrandVoiceCheckResult = {
+  passed: boolean;
+  bannedPhrasesFound: string[];
+  checkedAt: string;
+};
+
+export function extractArtifactText(type: string, payload: unknown): string {
+  const p = (payload ?? {}) as any;
+
+  if (type === 'outreach') {
+    return [p.subject, p.body].filter(Boolean).join('\n');
+  }
+
+  if (type === 'condensed_brief') {
+    return [
+      p.summary,
+      ...(Array.isArray(p.keyPoints) ? p.keyPoints : []),
+      p.recommendedFocus,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  if (type === 'recommendation') {
+    const actions = Array.isArray(p.actions)
+      ? p.actions.flatMap((a: any) => [a?.title, a?.rationale])
+      : [];
+    return [p.summary, ...actions].filter(Boolean).join('\n');
+  }
+
+  if (type === 'research') {
+    const offerings = Array.isArray(p.offerings)
+      ? p.offerings.flatMap((o: any) => [o?.name, o?.description])
+      : [];
+    return [
+      p.title,
+      p.competitor,
+      p.overview,
+      p.positioning,
+      ...offerings,
+      ...(Array.isArray(p.strengths) ? p.strengths : []),
+      ...(Array.isArray(p.opportunitiesForPalisson) ? p.opportunitiesForPalisson : []),
+      ...(Array.isArray(p.recommendedActions) ? p.recommendedActions : []),
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return typeof payload === 'string' ? payload : JSON.stringify(payload ?? '');
+}
+
+export function checkTextAgainstBrandVoice(
+  text: string,
+  profile: BrandVoiceProfile
+): BrandVoiceCheckResult {
+  const lower = text.toLowerCase();
+  const found: string[] = [];
+
+  for (const phrase of profile.bannedPhrases) {
+    const cleaned = phrase.trim();
+    if (!cleaned) continue;
+    const needle = cleaned.toLowerCase();
+    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const isWord = /^[a-z0-9]+$/i.test(needle);
+    const re = isWord ? new RegExp(`\\b${escaped}\\b`, 'i') : new RegExp(escaped, 'i');
+    if (re.test(lower)) found.push(cleaned);
+  }
+
+  const unique = Array.from(new Set(found));
+  return {
+    passed: unique.length === 0,
+    bannedPhrasesFound: unique,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+export function enrichArtifactWithBrandCheck<T extends { type: string; payload: unknown }>(
+  artifact: T,
+  profile: BrandVoiceProfile
+): T & { brandVoiceCheck: BrandVoiceCheckResult } {
+  const text = extractArtifactText(artifact.type, artifact.payload);
+  return {
+    ...artifact,
+    brandVoiceCheck: checkTextAgainstBrandVoice(text, profile),
+  };
+}

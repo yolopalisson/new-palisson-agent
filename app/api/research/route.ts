@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { artifacts } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
+import { enrichArtifactWithBrandCheck, getBrandVoice } from '@/lib/brand-voice';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -34,14 +35,17 @@ function describeError(e: unknown) {
 
 export async function GET() {
   try {
-    const rows = await db
-      .select()
-      .from(artifacts)
-      .where(and(eq(artifacts.userId, USER_ID), eq(artifacts.type, 'research')))
-      .orderBy(desc(artifacts.createdAt))
-      .limit(50);
+    const [rows, brand] = await Promise.all([
+      db
+        .select()
+        .from(artifacts)
+        .where(and(eq(artifacts.userId, USER_ID), eq(artifacts.type, 'research')))
+        .orderBy(desc(artifacts.createdAt))
+        .limit(50),
+      getBrandVoice(USER_ID),
+    ]);
 
-    return NextResponse.json(rows);
+    return NextResponse.json(rows.map((r) => enrichArtifactWithBrandCheck(r, brand)));
   } catch (e: unknown) {
     const info = describeError(e);
     console.error('GET /api/research failed:', info);

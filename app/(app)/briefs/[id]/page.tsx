@@ -8,6 +8,7 @@ import { CopyButton } from '@/components/copy-button';
 import { StatusLive } from '@/components/status-live';
 import { Skeleton } from '@/components/skeleton';
 import { DeleteBriefButton } from '@/components/delete-brief-button';
+import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { condensedBriefToText, outreachToText } from '@/lib/format';
 
 type Artifact = {
@@ -17,6 +18,11 @@ type Artifact = {
   status: string;
   requiresApproval: boolean;
   createdAt: string;
+  brandVoiceCheck?: {
+    passed: boolean;
+    bannedPhrasesFound: string[];
+    checkedAt: string;
+  };
 };
 
 type Detail = {
@@ -338,6 +344,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <StatusBadge status={a.status} />
+                  <BrandVoiceBadge check={a.brandVoiceCheck} />
                   <span className="text-xs pal-muted">
                     {new Date(a.createdAt).toLocaleString()}
                   </span>
@@ -489,6 +496,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                   </span>
                   <div className="flex items-center gap-2 flex-wrap">
                     <StatusBadge status={a.status} />
+                    <BrandVoiceBadge check={a.brandVoiceCheck} />
                     <CopyButton
                       text={outreachToText(a.payload)}
                       label="Copy email"
@@ -556,6 +564,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <StatusBadge status={a.status} />
+                  <BrandVoiceBadge check={a.brandVoiceCheck} />
                   <span className="text-xs pal-muted">
                     {new Date(a.createdAt).toLocaleString()}
                   </span>

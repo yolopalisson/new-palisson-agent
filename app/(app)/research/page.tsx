@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
 import { DeleteResearchButton } from '@/components/delete-research-button';
+import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { StatusLive } from '@/components/status-live';
 import { downloadTextFile, researchToMarkdown, sanitizeFilename } from '@/lib/format';
 
@@ -14,6 +15,11 @@ type ResearchArtifact = {
   id: string;
   createdAt: string;
   status: string;
+  brandVoiceCheck?: {
+    passed: boolean;
+    bannedPhrasesFound: string[];
+    checkedAt: string;
+  };
   payload: {
     title?: string;
     competitor?: string;
@@ -273,6 +279,7 @@ export default function ResearchPage() {
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <StatusBadge status={item.status} />
+                        <BrandVoiceBadge check={item.brandVoiceCheck} />
                         <h3 className="text-lg sm:text-xl font-semibold text-[var(--pal-ink)]">
                           {docTitle}
                         </h3>

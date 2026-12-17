@@ -5,8 +5,8 @@ import { artifacts } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
 import { writeAudit } from '@/lib/audit';
 import { isValidEmail, normalizeEmailList, sendEmail } from '@/lib/tools/email';
+import { checkTextAgainstBrandVoice, getBrandVoice } from '@/lib/brand-voice';
 
-export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +17,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!artifact) return NextResponse.json({ error: 'Artifact not found' }, { status: 404 });
   if (artifact.userId !== USER_ID) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (artifact.type !== 'outreach' || !artifact.requiresApproval) {
-    return NextResponse.json({ error: 'Artifact is not an approvable outreach draft' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Artifact is not an approvable outreach draft' },
+      { status: 400 }
+    );
   }
   if (artifact.status !== 'draft') {
     return NextResponse.json({ error: `Artifact is already ${artifact.status}` }, { status: 409 });
@@ -34,7 +37,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const ccResult = normalizeEmailList(body.cc !== undefined ? body.cc : payload.cc);
   if (ccResult.invalid.length) {
-    return NextResponse.json({ error: `Invalid CC email: ${ccResult.invalid[0]}` }, { status: 400 });
+    return NextResponse.json(
+      { error: `Invalid CC email: ${ccResult.invalid[0]}` },
+      { status: 400 }
+    );
   }
 
   const subjectRaw =
@@ -80,6 +86,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   let result;
   try {
+    const brand = await getBrandVoice(USER_ID);
+    const brandCheck = checkTextAgainstBrandVoice(`${subject}\n\n${bodyRaw}`, brand);
+
     // Write intent before the irreversible external action
     await writeAudit({
       userId: USER_ID,
@@ -87,7 +96,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       action: 'approve_and_send',
       targetType: 'artifact',
       targetId: id,
-      metadata: { to, cc: ccResult.valid, subject },
+      metadata: {
+        to,
+        cc: ccResult.valid,
+        subject,
+        brandVoiceViolations: brandCheck.bannedPhrasesFound,
+      },
     });
 
     result = await sendEmail({ to, cc: ccResult.valid, subject, body: bodyRaw });

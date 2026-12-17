@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
 import { writeAudit } from '@/lib/audit';
+import { enrichArtifactWithBrandCheck, getBrandVoice } from '@/lib/brand-voice';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -12,12 +13,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   });
   if (!brief) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const arts = await db
-    .select()
-    .from(artifacts)
-    .where(and(eq(artifacts.briefId, id), eq(artifacts.userId, USER_ID)));
+  const [arts, brand] = await Promise.all([
+    db
+      .select()
+      .from(artifacts)
+      .where(and(eq(artifacts.briefId, id), eq(artifacts.userId, USER_ID))),
+    getBrandVoice(USER_ID),
+  ]);
 
-  return NextResponse.json({ brief, artifacts: arts });
+  return NextResponse.json({
+    brief,
+    artifacts: arts.map((a) => enrichArtifactWithBrandCheck(a, brand)),
+  });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {

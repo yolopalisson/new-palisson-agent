@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { Loader2, MailCheck, Send } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
 import { DeleteApprovalButton } from '@/components/delete-approval-button';
+import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { StatusLive } from '@/components/status-live';
 import { outreachToText } from '@/lib/format';
 
@@ -28,6 +29,11 @@ type Artifact = {
   status: string;
   requiresApproval: boolean;
   createdAt: string;
+  brandVoiceCheck?: {
+    passed: boolean;
+    bannedPhrasesFound: string[];
+    checkedAt: string;
+  };
 };
 
 type DraftForm = { to: string; cc: string; subject: string; body: string };
@@ -571,6 +577,7 @@ export default function ApprovalsPage() {
                       </h3>
                       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                         <StatusBadge status={a.status} />
+                        <BrandVoiceBadge check={a.brandVoiceCheck} />
                         <span className="text-xs pal-muted">
                           Created {new Date(a.createdAt).toLocaleString()}
                         </span>
@@ -753,6 +760,7 @@ export default function ApprovalsPage() {
                     </h3>
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                       <StatusBadge status={a.status} />
+                      <BrandVoiceBadge check={a.brandVoiceCheck} />
                       <span className="text-xs pal-muted">
                         Created {new Date(a.createdAt).toLocaleString()}
                       </span>
