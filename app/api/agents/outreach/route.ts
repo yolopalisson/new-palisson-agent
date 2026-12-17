@@ -4,6 +4,9 @@ import { draftOutreach } from '@/lib/agents/outreach';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   if (!body.briefId || typeof body.to !== 'string' || !EMAIL_RE.test(body.to)) {

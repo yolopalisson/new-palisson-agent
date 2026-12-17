@@ -5,6 +5,9 @@ import { briefs } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
 import { createBriefFromPrompt } from '@/lib/agents/brief';
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
 export async function GET() {
   const rows = await db
     .select()

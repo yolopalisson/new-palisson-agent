@@ -8,6 +8,9 @@ import {
   verifySmtpConnection,
 } from '@/lib/tools/email';
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const to = typeof body.to === 'string' ? body.to.trim() : '';
