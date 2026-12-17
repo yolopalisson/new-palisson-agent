@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
 import { writeAudit } from '@/lib/audit';
-import { enrichArtifactWithBrandCheck, getBrandVoice } from '@/lib/brand-voice';
+import { BriefPayloadSchema } from '@/lib/agents/brief';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -13,18 +13,117 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   });
   if (!brief) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const [arts, brand] = await Promise.all([
-    db
-      .select()
-      .from(artifacts)
-      .where(and(eq(artifacts.briefId, id), eq(artifacts.userId, USER_ID))),
-    getBrandVoice(USER_ID),
-  ]);
+  const arts = await db
+    .select()
+    .from(artifacts)
+    .where(and(eq(artifacts.briefId, id), eq(artifacts.userId, USER_ID)));
 
-  return NextResponse.json({
-    brief,
-    artifacts: arts.map((a) => enrichArtifactWithBrandCheck(a, brand)),
+  return NextResponse.json({ brief, artifacts: arts });
+}
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const body = await req.json().catch(() => null);
+
+  if (!body || typeof body !== 'object') {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const [brief] = await db
+    .select()
+    .from(briefs)
+    .where(and(eq(briefs.id, id), eq(briefs.userId, USER_ID)))
+    .limit(1);
+
+  if (!brief) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  const existing = (brief.payload ?? {}) as Record<string, any>;
+
+  const toArray = (value: unknown, splitter: RegExp, stripBullet = false): string[] | undefined => {
+    if (value === undefined) return undefined;
+    if (Array.isArray(value)) {
+      return value
+        .filter((v): v is string => typeof v === 'string')
+        .map((v) => v.trim())
+        .filter(Boolean);
+    }
+    if (typeof value === 'string') {
+      return value
+        .split(splitter)
+        .map((s) => (stripBullet ? s.replace(/^[-*•]\s*/, '') : s).trim())
+        .filter(Boolean);
+    }
+    return undefined;
+  };
+
+  const asOptionalText = (value: unknown): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (typeof value === 'string') return value.trim() || null;
+    return undefined;
+  };
+
+  const candidate = {
+    title:
+      typeof body.title === 'string' && body.title.trim()
+        ? body.title.trim()
+        : existing.title ?? brief.title,
+    objective:
+      typeof body.objective === 'string' && body.objective.trim()
+        ? body.objective.trim()
+        : existing.objective,
+    audience:
+      typeof body.audience === 'string' && body.audience.trim()
+        ? body.audience.trim()
+        : existing.audience,
+    channels:
+      toArray(body.channels, /[,;\n]+/) ?? existing.channels ?? [],
+    kpi:
+      typeof body.kpi === 'string' && body.kpi.trim() ? body.kpi.trim() : existing.kpi,
+    constraints:
+      toArray(body.constraints, /\r?\n/, true) ?? existing.constraints ?? [],
+    deadline:
+      asOptionalText(body.deadline) !== undefined
+        ? asOptionalText(body.deadline)
+        : existing.deadline ?? null,
+    notes:
+      asOptionalText(body.notes) !== undefined
+        ? asOptionalText(body.notes)
+        : existing.notes ?? null,
+  };
+
+  const parsed = BriefPayloadSchema.safeParse(candidate);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return NextResponse.json(
+      { error: first ? `${first.path.join('.') || 'payload'}: ${first.message}` : 'Invalid brief payload.' },
+      { status: 400 }
+    );
+  }
+
+  const payload = parsed.data;
+
+  const [updated] = await db
+    .update(briefs)
+    .set({
+      title: payload.title,
+      payload,
+      version: (brief.version ?? 1) + 1,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(briefs.id, id), eq(briefs.userId, USER_ID)))
+    .returning();
+
+  await writeAudit({
+    userId: USER_ID,
+    actor: 'user:palisson',
+    action: 'update_brief',
+    targetType: 'brief',
+    targetId: id,
+    metadata: { version: updated?.version ?? (brief.version ?? 1) + 1 },
   });
+
+  return NextResponse.json(updated);
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -49,7 +49,7 @@ export function DeleteBriefButton({
         <Dialog.Trigger asChild>
           <button
             type="button"
-            className="pal-btn-secondary pal-focus w-full sm:w-auto text-[var(--pal-danger-text)]"
+            className="pal-btn-secondary pal-focus w-full lg:w-auto text-[var(--pal-danger-text)]"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
             Delete brief

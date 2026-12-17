@@ -8,6 +8,7 @@ import { CopyButton } from '@/components/copy-button';
 import { StatusLive } from '@/components/status-live';
 import { Skeleton } from '@/components/skeleton';
 import { DeleteBriefButton } from '@/components/delete-brief-button';
+import { EditBriefDialog } from '@/components/edit-brief-dialog';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { SearchMetaWarning } from '@/components/search-meta-warning';
 import {
@@ -33,7 +34,7 @@ type Artifact = {
 };
 
 type Detail = {
-  brief: { id: string; title: string; status: string; payload: any };
+  brief: { id: string; title: string; status: string; payload: any; version?: number };
   artifacts: Artifact[];
 };
 
@@ -216,21 +217,24 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         </Link>
       </div>
 
-      <header className="pal-enter flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
+      <header className="pal-enter flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div className="min-w-0">
           <p className="pal-eyebrow">Brief</p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--pal-ink)] mt-1">
             {brief.title}
           </h1>
-          <p className="text-sm pal-muted mt-1">Status: {brief.status}</p>
+          <p className="text-sm pal-muted mt-1">
+            Status: {brief.status} · Version {brief.version ?? 1}
+          </p>
         </div>
-        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-row sm:w-auto">
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full lg:flex lg:flex-wrap lg:items-center lg:w-auto lg:justify-end">
           <button
             type="button"
             onClick={runCondense}
             disabled={!!busy}
             aria-busy={busy === 'condense'}
-            className="w-full sm:w-auto pal-btn-primary pal-focus px-3 sm:px-4 text-[13px] sm:text-sm"
+            className="pal-btn-primary pal-focus w-full lg:w-auto"
           >
             {busy === 'condense' ? (
               <>
@@ -241,12 +245,13 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               'Condense brief'
             )}
           </button>
+
           <button
             type="button"
             onClick={runRecommend}
             disabled={!!busy}
             aria-busy={busy === 'recommend'}
-            className="w-full sm:w-auto pal-btn-secondary pal-focus px-3 sm:px-4 text-[13px] sm:text-sm"
+            className="pal-btn-secondary pal-focus w-full lg:w-auto"
           >
             {busy === 'recommend' ? (
               <>
@@ -257,9 +262,9 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
               'Suggest next actions'
             )}
           </button>
-          <div className="col-span-2 sm:contents">
-            <DeleteBriefButton briefId={brief.id} briefTitle={brief.title} />
-          </div>
+
+          <EditBriefDialog brief={brief} onSaved={load} disabled={!!busy} />
+          <DeleteBriefButton briefId={brief.id} briefTitle={brief.title} />
         </div>
       </header>
 
