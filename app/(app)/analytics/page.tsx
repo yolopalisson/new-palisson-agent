@@ -12,8 +12,10 @@ import {
 import { CountUp } from '@/components/count-up';
 import { StatusLive } from '@/components/status-live';
 import { DisconnectGa4Button } from '@/components/disconnect-ga4-button';
+import { TrendChart } from '@/components/trend-chart';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 export default async function AnalyticsPage({
   searchParams,
@@ -21,7 +23,11 @@ export default async function AnalyticsPage({
   searchParams: Promise<{ connected?: string; error?: string }>;
 }) {
   const sp = await searchParams;
-  const [tokenRow] = await db.select().from(tokens).where(eq(tokens.userId, USER_ID)).limit(1);
+  const [tokenRow] = await db
+    .select()
+    .from(tokens)
+    .where(eq(tokens.userId, USER_ID))
+    .limit(1);
 
   if (!tokenRow) {
     return (
@@ -45,11 +51,17 @@ export default async function AnalyticsPage({
           </p>
         )}
 
-        <div className="pal-card pal-enter p-6 space-y-4" style={{ animationDelay: '60ms' }}>
+        <div
+          className="pal-card pal-enter p-6 space-y-4"
+          style={{ animationDelay: '60ms' }}
+        >
           <p className="text-[var(--pal-ink)]">
             Connect your Google Analytics property to see live data.
           </p>
-          <Link href="/api/auth/google" className="pal-btn-primary pal-focus w-full sm:w-auto">
+          <Link
+            href="/api/auth/google"
+            className="pal-btn-primary pal-focus w-full sm:w-auto"
+          >
             Connect Google Analytics
           </Link>
         </div>
@@ -82,7 +94,10 @@ export default async function AnalyticsPage({
 
   const weightedEngagement =
     channels.reduce((sum, c) => sum + c.engagementRate * c.sessions, 0) /
-    Math.max(1, channels.reduce((sum, c) => sum + c.sessions, 0));
+    Math.max(
+      1,
+      channels.reduce((sum, c) => sum + c.sessions, 0)
+    );
 
   const avgEngagementPct = (weightedEngagement * 100).toFixed(1);
 
@@ -171,12 +186,31 @@ export default async function AnalyticsPage({
         </section>
       )}
 
+      {!err && trend.length > 0 && (
+        <section
+          aria-labelledby="trend-heading"
+          className="space-y-3 pal-enter"
+          style={{ animationDelay: '100ms' }}
+        >
+          <h2
+            id="trend-heading"
+            className="text-lg font-semibold text-[var(--pal-ink)]"
+          >
+            Trend
+          </h2>
+          <TrendChart trend={trend} />
+        </section>
+      )}
+
       <section
         aria-labelledby="channels-heading"
         className="space-y-3 pal-enter"
-        style={{ animationDelay: '120ms' }}
+        style={{ animationDelay: '140ms' }}
       >
-        <h2 id="channels-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+        <h2
+          id="channels-heading"
+          className="text-lg font-semibold text-[var(--pal-ink)]"
+        >
           Channel performance
         </h2>
 
@@ -216,7 +250,9 @@ export default async function AnalyticsPage({
                   <td className="px-4 py-3 font-medium text-[var(--pal-ink)]">
                     {c.channel || '—'}
                   </td>
-                  <td className="px-4 py-3 text-right">{c.sessions.toLocaleString('en-ZA')}</td>
+                  <td className="px-4 py-3 text-right">
+                    {c.sessions.toLocaleString('en-ZA')}
+                  </td>
                   <td className="px-4 py-3 text-right">
                     {c.conversions.toLocaleString('en-ZA')}
                   </td>
