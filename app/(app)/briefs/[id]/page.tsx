@@ -12,6 +12,8 @@ import { EditBriefDialog } from '@/components/edit-brief-dialog';
 import { BrandVoiceBadge } from '@/components/brand-voice-badge';
 import { SearchMetaWarning } from '@/components/search-meta-warning';
 import { QualityScorecard } from '@/components/quality-scorecard';
+import { ContentPackSection } from '@/components/content-pack-section';
+import { ExportResearchButtons } from '@/components/export-research-buttons';
 import {
   condensedBriefToText,
   downloadTextFile,
@@ -204,6 +206,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
   const recommendations = artifacts.filter((a) => a.type === 'recommendation');
   const outreach = artifacts.filter((a) => a.type === 'outreach');
   const research = artifacts.filter((a) => a.type === 'research');
+  const contentPacks = artifacts.filter((a) => a.type === 'content_pack');
 
   return (
     <div className="space-y-8">
@@ -564,6 +567,13 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         )}
       </section>
 
+      <ContentPackSection
+        briefId={brief.id}
+        packs={contentPacks as any}
+        onReload={load}
+        disabled={!!busy}
+      />
+
       <section aria-labelledby="brief-research-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-4">
           <h2
@@ -638,6 +648,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                       >
                         Download .md
                       </button>
+                      <ExportResearchButtons payload={p} />
                     </div>
                   </div>
 

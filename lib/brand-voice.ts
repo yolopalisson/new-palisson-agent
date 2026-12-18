@@ -97,9 +97,7 @@ export async function getBrandVoice(userId: string): Promise<BrandVoiceProfile> 
     .where(eq(brandVoice.userId, userId))
     .limit(1);
 
-  if (!row) {
-    return normalizeBrandVoice({});
-  }
+  if (!row) return normalizeBrandVoice({});
 
   return normalizeBrandVoice({
     name: row.name,
@@ -153,13 +151,9 @@ export function formatBrandVoiceForPrompt(profile: BrandVoiceProfile): string {
   if (profile.attributes.length) {
     lines.push(`Tone attributes: ${profile.attributes.join('; ')}`);
   }
-
   if (profile.bannedPhrases.length) {
-    lines.push(
-      `Avoid / banned phrases (never use these): ${profile.bannedPhrases.join(', ')}`
-    );
+    lines.push(`Avoid / banned phrases (never use these): ${profile.bannedPhrases.join(', ')}`);
   }
-
   if (profile.proofPoints.length) {
     lines.push(`Grounded proof points: ${profile.proofPoints.join('; ')}`);
   }
@@ -181,11 +175,7 @@ export function extractArtifactText(type: string, payload: unknown): string {
   }
 
   if (type === 'condensed_brief') {
-    return [
-      p.summary,
-      ...(Array.isArray(p.keyPoints) ? p.keyPoints : []),
-      p.recommendedFocus,
-    ]
+    return [p.summary, ...(Array.isArray(p.keyPoints) ? p.keyPoints : []), p.recommendedFocus]
       .filter(Boolean)
       .join('\n');
   }
@@ -210,6 +200,21 @@ export function extractArtifactText(type: string, payload: unknown): string {
       ...(Array.isArray(p.strengths) ? p.strengths : []),
       ...(Array.isArray(p.opportunitiesForPalisson) ? p.opportunitiesForPalisson : []),
       ...(Array.isArray(p.recommendedActions) ? p.recommendedActions : []),
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  if (type === 'content_pack') {
+    const pieces = Array.isArray(p.pieces) ? p.pieces : [];
+    return [
+      p.summary,
+      ...pieces.flatMap((x: any) => [
+        x?.title,
+        x?.body,
+        x?.cta,
+        ...(Array.isArray(x?.hashtags) ? x.hashtags : []),
+      ]),
     ]
       .filter(Boolean)
       .join('\n');

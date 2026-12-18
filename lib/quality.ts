@@ -40,7 +40,6 @@ export function computeArtifactQuality(
     if (bannedPhraseCount > 0) {
       notes.push(`${bannedPhraseCount} banned phrase${bannedPhraseCount === 1 ? '' : 's'}`);
     }
-
     if (!p.rationale || !String(p.rationale).trim()) {
       score -= 10;
       notes.push('Missing rationale');
@@ -160,7 +159,6 @@ export function computeArtifactQuality(
     if (bannedPhraseCount > 0) {
       notes.push(`${bannedPhraseCount} banned phrase${bannedPhraseCount === 1 ? '' : 's'}`);
     }
-
     if (!p.overview || !String(p.overview).trim()) {
       score -= 10;
       notes.push('Missing overview');
@@ -191,6 +189,48 @@ export function computeArtifactQuality(
       wordCount: words,
       readingTimeSec,
       sourceCount,
+      bannedPhraseCount,
+      notes,
+    };
+  }
+
+  if (type === 'content_pack') {
+    const pieces = Array.isArray(p.pieces) ? p.pieces : [];
+    text = [
+      p.summary ?? '',
+      ...pieces.flatMap((x: any) => [
+        x?.title ?? '',
+        x?.body ?? '',
+        x?.cta ?? '',
+        ...(Array.isArray(x?.hashtags) ? x.hashtags : []),
+      ]),
+    ].join('\n');
+    const words = countWords(text);
+    const readingTimeSec = Math.max(10, Math.round((words / 200) * 60));
+
+    score -= bannedPhraseCount * 15;
+    if (bannedPhraseCount > 0) {
+      notes.push(`${bannedPhraseCount} banned phrase${bannedPhraseCount === 1 ? '' : 's'}`);
+    }
+    if (!p.summary || !String(p.summary).trim()) {
+      score -= 5;
+      notes.push('Missing summary');
+    }
+    if (pieces.length === 0) {
+      score -= 25;
+      notes.push('No content pieces');
+    }
+    const emptyBodies = pieces.filter((x: any) => !String(x?.body ?? '').trim()).length;
+    if (emptyBodies > 0) {
+      score -= emptyBodies * 15;
+      notes.push(`${emptyBodies} empty piece${emptyBodies === 1 ? '' : 's'}`);
+    }
+
+    return {
+      score: clampScore(score),
+      wordCount: words,
+      readingTimeSec,
+      sourceCount: 0,
       bannedPhraseCount,
       notes,
     };

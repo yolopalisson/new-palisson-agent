@@ -5,7 +5,7 @@ import { artifacts } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
 import { writeAudit } from '@/lib/audit';
 
-const VARIANT_TYPES = new Set(['condensed_brief', 'recommendation', 'research']);
+const VARIANT_TYPES = new Set(['condensed_brief', 'recommendation', 'research', 'content_pack']);
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
