@@ -9,6 +9,7 @@ import { Menu, X } from 'lucide-react';
 
 export const NAV_ITEMS = [
   { href: '/', label: 'Home' },
+  { href: '/search', label: 'Search' },
   { href: '/analytics', label: 'Analytics' },
   { href: '/briefs', label: 'Briefs' },
   { href: '/approvals', label: 'Approvals' },
@@ -46,9 +47,9 @@ export function NavLinks() {
 
   return (
     <>
-      {/* Desktop navigation: visible at lg and above */}
+      {/* Desktop navigation */}
       <nav aria-label="Primary" className="hidden lg:flex">
-        <ul className="flex items-center gap-1">
+        <ul className="flex items-center gap-0.5">
           {NAV_ITEMS.map((item) => {
             const active =
               item.href === '/'
@@ -60,7 +61,7 @@ export function NavLinks() {
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative isolate inline-flex items-center min-h-9 px-3 py-1.5 rounded-lg text-sm transition-colors pal-focus ${
+                  className={`relative isolate inline-flex items-center min-h-9 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-sm transition-colors pal-focus ${
                     active
                       ? 'text-[var(--pal-brand-ink)] font-semibold'
                       : 'text-[var(--pal-ink)] hover:bg-[var(--pal-neutral-soft)]'
@@ -70,7 +71,9 @@ export function NavLinks() {
                     <motion.span
                       layoutId="pal-desktop-nav-pill"
                       transition={
-                        reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }
+                        reduce
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 420, damping: 34 }
                       }
                       className="absolute inset-0 rounded-lg bg-[var(--pal-brand-soft)]"
                       aria-hidden="true"
@@ -84,7 +87,7 @@ export function NavLinks() {
         </ul>
       </nav>
 
-      {/* Mobile / tablet hamburger menu: visible below lg */}
+      {/* Mobile / tablet hamburger menu */}
       <div className="lg:hidden">
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Trigger asChild>
@@ -151,7 +154,8 @@ export function NavLinks() {
                             const active =
                               item.href === '/'
                                 ? pathname === '/'
-                                : pathname === item.href || pathname.startsWith(item.href + '/');
+                                : pathname === item.href ||
+                                  pathname.startsWith(item.href + '/');
 
                             return (
                               <li key={item.href}>
