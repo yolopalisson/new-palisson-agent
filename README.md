@@ -243,7 +243,7 @@ All GA4 calls go through `lib/ga4/client.ts`. The exported `ga4()` function:
 | **Auth (Google)** | **Google OAuth 2.0 Authorization Code + PKCE** via `google-auth-library` (`OAuth2Client`) | PKCE avoids sending the client secret in a redirect. Only the `analytics.readonly` scope is requested. |
 | **GA4** | **`@google-analytics/data`** (Analytics Data API v1beta) | Official Node client. Wrapped in a chokepoint (`lib/ga4/client.ts`) that limits RPCs and pins the property ID. |
 | **LLM SDK** | **Vercel AI SDK** (`ai`) + `@ai-sdk/google` + `@ai-sdk/deepseek` | One typed `generateObject` interface over two providers; Zod-backed structured output; easy provider swap behind `lib/models.ts`. `maxRetries: 0` on calls so fallback happens fast. |
-| **Primary model (structured)** | **Gemini 2.5 Flash** (`gemini-2.5-flash`) | Fast, cheap, reliable JSON output for brief creation, brief import, outreach drafting, content generation, and competitor synthesis. |
+| **Primary model (structured)** | **Gemini 3.5 Flash** (`gemini-3.5-flash`) | Fast, cheap, reliable JSON output for brief creation, brief import, outreach drafting, content generation, and competitor synthesis. |
 | **Primary model (reasoning)** | **DeepSeek Chat** (`deepseek-chat`) | Strong reasoning for condensing and ranking recommendations. Falls back to Gemini on any error (including `402 Insufficient Balance`). |
 | **Fallback wrapper** | `lib/llm.ts` (`generateObjectWithFallback`) | Tries DeepSeek; on any failure retries with Gemini once. Records `metadata.model = "primary" \| "fallback"` in the audit log. |
 | **Validation** | **Zod** | Model outputs, API request bodies, email format checks, URL scheme checks. |
@@ -386,13 +386,13 @@ The app is designed for a single owner and a small blast radius:
 
 | Flow | Primary model | Fallback | Notes |
 |---|---|---|---|
-| Create brief | Gemini 2.5 Flash | — | Structured JSON (`BriefPayloadSchema`) |
-| Import brief (text / URL) | Gemini 2.5 Flash | — | Same schema; audited as `import_brief` with source metadata |
-| Condense brief | DeepSeek Chat | Gemini 2.5 Flash | `generateObjectWithFallback`, `maxRetries: 0` |
-| Recommend actions | DeepSeek Chat | Gemini 2.5 Flash | `generateObjectWithFallback`, `maxRetries: 0` |
-| Draft outreach | Gemini 2.5 Flash | — | Uses brand voice + GA4 snapshot |
-| Multi-channel content | Gemini 2.5 Flash | — | Selected channels, brand voice, optional GA4 snapshot |
-| Competitor research | Gemini 2.5 Flash | — | Tavily search (per-query failure tracking) + synthesis |
+| Create brief | Gemini 3.5 Flash | — | Structured JSON (`BriefPayloadSchema`) |
+| Import brief (text / URL) | Gemini 3.5 Flash | — | Same schema; audited as `import_brief` with source metadata |
+| Condense brief | DeepSeek Chat | Gemini 3.5 Flash | `generateObjectWithFallback`, `maxRetries: 0` |
+| Recommend actions | DeepSeek Chat | Gemini 3.5 Flash | `generateObjectWithFallback`, `maxRetries: 0` |
+| Draft outreach | Gemini 3.5 Flash | — | Uses brand voice + GA4 snapshot |
+| Multi-channel content | Gemini 3.5 Flash | — | Selected channels, brand voice, optional GA4 snapshot |
+| Competitor research | Gemini 3.5 Flash | — | Tavily search (per-query failure tracking) + synthesis |
 
 `lib/models.ts` centralizes the provider/model bindings so swapping providers is a one-file change.
 
