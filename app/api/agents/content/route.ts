@@ -14,14 +14,20 @@ export async function POST(req: Request) {
   }
 
   let channels: ContentChannel[] | undefined;
+
   if (Array.isArray(body.channels)) {
-    channels = body.channels.filter(isContentChannel);
-    if (channels.length === 0) {
+    const filtered: ContentChannel[] = (body.channels as unknown[]).filter(
+      isContentChannel
+    );
+
+    if (filtered.length === 0) {
       return NextResponse.json(
         { error: 'Select at least one valid channel.' },
         { status: 400 }
       );
     }
+
+    channels = filtered;
   }
 
   try {
