@@ -30,9 +30,19 @@ export const CondensedBriefSchema = z.object({
   recommendedFocus: z.string().describe('The single most important next focus area'),
 });
 
-/** Turn a rough prompt into a structured brief — Gemini. */
-export async function createBriefFromPrompt(input: string, userId: string) {
+/** Turn a rough prompt or imported content into a structured brief — Gemini. */
+export async function createBriefFromPrompt(
+  input: string,
+  userId: string,
+  opts?: { sourceLabel?: string; sourceUrl?: string }
+) {
   const brand = await getBrandVoice(userId);
+  const trimmed = input.trim();
+  if (!trimmed) throw new Error('Brief input is empty.');
+
+  const sourceHeader = opts?.sourceLabel
+    ? `Source: ${opts.sourceLabel}${opts.sourceUrl ? ` (${opts.sourceUrl})` : ''}\n\n`
+    : '';
 
   const { object } = await generateObject({
     model: geminiFlash,
@@ -40,9 +50,9 @@ export async function createBriefFromPrompt(input: string, userId: string) {
     system: [
       'You are a marketing brief editor for the studio below.',
       formatBrandVoiceForPrompt(brand),
-      'Convert rough instructions into a crisp structured marketing brief. Keep constraints and KPIs literal; never invent numbers not present in the input.',
+      'The input may be a short rough instruction OR raw content imported from a URL or document. In both cases, extract or infer a crisp structured marketing brief. Keep constraints and KPIs literal; never invent numbers not present in the input. If a field is not stated, write a short sensible default instead of leaving it empty.',
     ].join('\n\n'),
-    prompt: input,
+    prompt: `${sourceHeader}${trimmed}`,
   });
 
   const [row] = await db
@@ -53,12 +63,17 @@ export async function createBriefFromPrompt(input: string, userId: string) {
   await writeAudit({
     userId,
     actor: 'agent:brief',
-    action: 'create_brief',
+    action: opts?.sourceLabel ? 'import_brief' : 'create_brief',
     targetType: 'brief',
     targetId: row.id,
-    inputHash: sha256(input),
+    inputHash: sha256(trimmed),
     outputHash: sha256(JSON.stringify(object)),
-    metadata: { model: 'gemini' },
+    metadata: {
+      model: 'gemini',
+      ...(opts?.sourceLabel
+        ? { source: opts.sourceLabel, sourceUrl: opts.sourceUrl ?? null }
+        : {}),
+    },
   });
 
   return row;

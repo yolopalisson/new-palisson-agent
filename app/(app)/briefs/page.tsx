@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { StatusLive } from '@/components/status-live';
+import { ImportBriefDialog } from '@/components/import-brief-dialog';
 
 type BriefRow = {
   id: string;
@@ -88,7 +89,7 @@ export default function BriefsPage() {
           Briefs
         </h1>
         <p className="pal-muted mt-1 text-sm sm:text-base">
-          Create, read, condense, and review marketing briefs.
+          Create, import, condense, and review marketing briefs.
         </p>
       </header>
 
@@ -129,20 +130,23 @@ export default function BriefsPage() {
               </p>
             )}
           </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full sm:w-auto pal-btn-primary pal-focus"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                Drafting brief…
-              </>
-            ) : (
-              'Create brief'
-            )}
-          </button>
+          <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-row sm:w-auto">
+            <button
+              type="submit"
+              disabled={loading}
+              className="pal-btn-primary pal-focus w-full sm:w-auto"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  Drafting brief…
+                </>
+              ) : (
+                'Create brief'
+              )}
+            </button>
+            <ImportBriefDialog />
+          </div>
         </form>
       </section>
 
