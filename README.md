@@ -1,8 +1,8 @@
-# Palisson Agent
+# Palisson Intelligence
 
-> Internal marketing agent for **Palisson Tech & Media** — an independent remote web studio based in South Africa.
+> An AI-powered growth and operations platform that connects business data, marketing strategy and execution.
 
-Every project at Palisson runs through the studio from first conversation to launch: design, front-end, and the technical foundations underneath. The same team designs it, builds it, and stays on it. **Palisson Agent** is the internal tool that supports that work: it connects live Google Analytics data to campaign briefs, recommendations, outreach drafts, multi-channel content, and competitor research, with a single-owner sign-in, an append-only audit trail, and human approval before any email is sent.
+Every project at Palisson Tech & Media runs through the studio from first conversation to launch: design, front-end, and the technical foundations underneath. The same team designs it, builds it, and stays on it. **Palisson Intelligence** is the internal tool that supports that work: it connects live Google Analytics data to campaign briefs, recommendations, outreach drafts, multi-channel content, and competitor research, with a single-owner sign-in, an append-only audit trail, and human approval before any email is sent.
 
 ---
 
@@ -31,7 +31,7 @@ Every project at Palisson runs through the studio from first conversation to lau
 
 ## What it does
 
-Palisson Agent is a **single-user** web application that turns rough marketing intent or imported material into structured, grounded work products:
+Palisson Intelligence is a **single-user** web application that turns rough marketing intent or imported material into structured, grounded work products:
 
 - **Live Google Analytics (GA4)** — read-only OAuth connection to the studio's GA4 property. 7/28/90-day range picker, KPI summary cards, sessions and conversions trend chart, and a channel performance table. The 28-day snapshot grounds the recommendation and outreach agents.
 - **Briefs** — a rough prompt, pasted text, or a fetched URL becomes a structured campaign brief (objective, audience, channels, KPI, constraints, deadline, notes). Briefs can be edited, deleted, condensed into a one-page summary, and asked for ranked next actions.
@@ -122,7 +122,7 @@ Password-based single-owner sign-in. The password is stored only in the environm
 
 ## Architecture
 
-Palisson Agent is a **Next.js App Router** application. The frontend is React 19 running server components for data-fetching pages and client components for interactive surfaces. All privileged work (GA4 calls, LLM calls, DB writes, SMTP sends, URL fetching) happens in server-side route handlers and server components; the browser only sees JSON and rendered HTML. Exports (PDF/DOCX) are intentionally client-side so no server runtime is spent on them.
+Palisson Intelligence is a **Next.js App Router** application. The frontend is React 19 running server components for data-fetching pages and client components for interactive surfaces. All privileged work (GA4 calls, LLM calls, DB writes, SMTP sends, URL fetching) happens in server-side route handlers and server components; the browser only sees JSON and rendered HTML. Exports (PDF/DOCX) are intentionally client-side so no server runtime is spent on them.
 
 ```mermaid
 flowchart LR
@@ -870,7 +870,7 @@ Action bars on cards follow a consistent mobile pattern: `grid grid-cols-2 gap-2
 The project began as a single-file HTML page that called OpenRouter with a mode selector and no backend. It was rebuilt from the ground up as a Next.js + Neon + Drizzle + AI SDK application because the original prototype could not support structured briefs, persistent artifacts, a real GA4 connection, human approval, or an audit trail.
 
 ### 2. Single-user by design
-Palisson Agent is for one owner. That removed the entire multi-user layer and let the team focus on GA4 + LLM grounding, approval, and audit. The schema and API paths are user-scoped (`user_id = 'palisson'`), so multi-user can be added later without breaking changes.
+Palisson Intelligence is for one owner. That removed the entire multi-user layer and let the team focus on GA4 + LLM grounding, approval, and audit. The schema and API paths are user-scoped (`user_id = 'palisson'`), so multi-user can be added later without breaking changes.
 
 ### 3. Human-in-the-loop for irreversible actions
 Sending email, publishing content, or changing budget cannot be undone. The policy engine (`lib/policy.ts`) classifies these as requiring human approval, independent of what the model says. The Approvals page is the only path to sending.
@@ -948,7 +948,7 @@ All colours, radii, glass effects, buttons, inputs, and badges live in `app/glob
 **Cause:** `OAuth2Client` passed as `auth` (expects `GoogleAuth`).
 **Fix:** use `authClient` as above.
 
-### `Access blocked: Palisson agent has not completed the Google verification process`
+### `Access blocked: Palisson Intelligence has not completed the Google verification process`
 **Fix:** add your Google account under Google Auth Platform → Audience → Test users; wait 1–2 minutes.
 
 ### `redirect_uri_mismatch` or OAuth bounces to `localhost:3000` on Vercel
