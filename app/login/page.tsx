@@ -27,7 +27,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4">
       <form onSubmit={onSubmit} className="w-full max-w-sm bg-white p-8 rounded-xl shadow-sm border border-neutral-200" aria-labelledby="login-heading">
-        <h1 id="login-heading" className="text-2xl font-semibold text-neutral-900 mb-1">Palisson Agent</h1>
+        <h1 id="login-heading" className="text-2xl font-semibold text-neutral-900 mb-1">Palisson Intelligence</h1>
         <p className="text-sm text-neutral-600 mb-6">Sign in to continue.</p>
 
         <label htmlFor="password" className="block text-sm font-medium text-neutral-800 mb-1">Password</label>

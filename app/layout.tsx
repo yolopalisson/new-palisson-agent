@@ -22,9 +22,9 @@ const baseUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
-  title: 'Palisson Agent — Tech & Media',
+  title: 'Palisson Intelligence',
   description:
-    'Marketing agent for Palisson Tech & Media: GA4 insights, briefs, outreach, and competitor research.',
+    'An AI-powered growth and operations platform that connects business data, marketing strategy and execution.',
   robots: { index: false, follow: false },
 };
 

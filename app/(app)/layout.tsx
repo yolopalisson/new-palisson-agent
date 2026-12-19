@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 Palisson
               </span>
               <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--pal-muted)] mt-0.5 truncate">
-                Tech &amp; Media Agent
+                Intelligence
               </span>
             </span>
           </Link>
