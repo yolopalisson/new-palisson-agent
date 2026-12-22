@@ -1,11 +1,11 @@
-import { generateObject } from 'ai';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { artifacts, briefs } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
-import { geminiFlash, deepseekChat } from '@/lib/models';
+import { getModelChain } from '@/lib/models';
+import { generateObjectWithFallback } from '@/lib/llm';
 import { tavilySearch, type SearchResult } from '@/lib/tools/search';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 
@@ -77,7 +77,6 @@ export async function runCompetitorResearch(input: {
 
   const brand = await getBrandVoice(input.userId);
 
-  // Step 1: Gather grounded snippets from Tavily (track per-query failures)
   const queries = [
     `${competitor} services pricing overview`,
     `${competitor} web design studio positioning reviews`,
@@ -133,9 +132,7 @@ export async function runCompetitorResearch(input: {
     );
   }
 
-  // Step 2: Synthesize a source-cited document
-  const { object } = await generateObject({
-    model: deepseekChat,
+  const { object, usedProvider, primaryError } = await generateObjectWithFallback({
     schema: ResearchDocumentSchema,
     system: [
       'You are a competitive research analyst for the studio below.',
@@ -161,9 +158,9 @@ export async function runCompetitorResearch(input: {
     ]
       .filter(Boolean)
       .join('\n'),
+    models: getModelChain(),
   });
 
-  // Keep only sources that actually match retrieved URLs and use safe schemes
   const allowedUrls = new Set(results.map((r) => r.url));
   const verifiedSources = object.sources.filter(
     (s) => allowedUrls.has(s.url) && isSafeHttpUrl(s.url)
@@ -200,6 +197,8 @@ export async function runCompetitorResearch(input: {
       resultCount: results.length,
       sourceCount: verifiedSources.length,
       searchMeta,
+      model: usedProvider,
+      ...(primaryError ? { primaryError } : {}),
     },
   });
 

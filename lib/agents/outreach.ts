@@ -1,11 +1,11 @@
-import { generateObject } from 'ai';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
-import { geminiFlash, deepseekChat } from '@/lib/models';
+import { getModelChain } from '@/lib/models';
+import { generateObjectWithFallback } from '@/lib/llm';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { requiresHumanApproval } from '@/lib/policy';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
@@ -38,8 +38,7 @@ export async function draftOutreach(input: {
 
   const researchContext = formatResearchContextForPrompt(research);
 
-  const { object } = await generateObject({
-    model: geminiFlash,
+  const { object, usedProvider } = await generateObjectWithFallback({
     schema: OutreachSchema,
     system: [
       'You write outreach emails for the studio below.',
@@ -64,6 +63,7 @@ export async function draftOutreach(input: {
       null,
       2
     ),
+    models: getModelChain(),
   });
 
   const [artifact] = await db
@@ -93,7 +93,7 @@ export async function draftOutreach(input: {
     targetType: 'brief',
     targetId: input.briefId,
     outputHash: sha256(JSON.stringify(object)),
-    metadata: { to: input.to },
+    metadata: { to: input.to, model: usedProvider },
   });
 
   return artifact;

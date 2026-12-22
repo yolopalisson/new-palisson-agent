@@ -1,11 +1,11 @@
-import { generateObject } from 'ai';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
-import { geminiFlash, deepseekChat } from '@/lib/models';
+import { getModelChain } from '@/lib/models';
+import { generateObjectWithFallback } from '@/lib/llm';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 import {
@@ -62,8 +62,7 @@ export async function generateContentPack(input: {
 
   const researchContext = formatResearchContextForPrompt(research);
 
-  const { object } = await generateObject({
-    model: deepseekChat,
+  const { object, usedProvider } = await generateObjectWithFallback({
     schema: ContentPackSchema,
     system: [
       'You write multi-channel marketing content for the studio below.',
@@ -90,6 +89,7 @@ export async function generateContentPack(input: {
       null,
       2
     ),
+    models: getModelChain(),
   });
 
   const byChannel = new Map(object.pieces.map((p) => [p.channel, p]));
@@ -123,7 +123,7 @@ export async function generateContentPack(input: {
     targetType: 'brief',
     targetId: input.briefId,
     outputHash: sha256(JSON.stringify(finalPayload)),
-    metadata: { channels: requested },
+    metadata: { channels: requested, model: usedProvider },
   });
 
   return artifact;

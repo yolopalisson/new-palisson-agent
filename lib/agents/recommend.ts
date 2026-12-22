@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
+import { getModelChain } from '@/lib/models';
 import { generateObjectWithFallback } from '@/lib/llm';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
@@ -40,7 +41,7 @@ export async function recommendActions(briefId: string, userId: string) {
 
   const researchContext = formatResearchContextForPrompt(research);
 
-  const { object, usedModel, primaryError } = await generateObjectWithFallback({
+  const { object, usedProvider, primaryError } = await generateObjectWithFallback({
     schema: RecommendationSchema,
     system: [
       'You are a pragmatic marketing strategist for the studio below.',
@@ -63,6 +64,7 @@ export async function recommendActions(briefId: string, userId: string) {
       null,
       2
     ),
+    models: getModelChain(),
   });
 
   const [artifact] = await db
@@ -85,7 +87,7 @@ export async function recommendActions(briefId: string, userId: string) {
     targetType: 'brief',
     targetId: briefId,
     outputHash: sha256(JSON.stringify(object)),
-    metadata: { model: usedModel, fallbackReason: primaryError ?? null },
+    metadata: { model: usedProvider, fallbackReason: primaryError ?? null },
   });
 
   return artifact;

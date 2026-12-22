@@ -14,6 +14,24 @@ export async function POST(req: Request) {
     const artifact = await recommendActions(body.briefId, USER_ID);
     return NextResponse.json(artifact, { status: 201 });
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message ?? 'Failed to recommend' }, { status: 500 });
+    const raw = e?.message ?? 'Agent failed';
+    console.error('POST /api/briefs failed:', raw);
+
+    const quota = /quota|rate.?limit|free_tier|429/i.test(raw);
+    const billing = /insufficient balance|402|billing/i.test(raw);
+    const auth = /api key|unauthorized|401/i.test(raw);
+
+    const userMessage = quota
+      ? 'AI quota reached across providers. Add credit to one provider or try again later.'
+      : billing
+        ? 'AI providers have no credit remaining. Top up Groq or OpenRouter and try again.'
+        : auth
+          ? 'An AI provider key is missing or invalid. Check GROQ_API_KEY and OPENROUTER_API_KEY.'
+          : 'The AI provider is temporarily unavailable. Please try again.';
+
+    return NextResponse.json(
+      { error: userMessage },
+      { status: quota || billing ? 503 : auth ? 500 : 502 }
+    );
   }
 }

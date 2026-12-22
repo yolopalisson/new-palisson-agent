@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
-import { geminiFlash, deepseekChat } from '@/lib/models';
+import { getModelChain } from '@/lib/models';
 import { generateObjectWithFallback } from '@/lib/llm';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 import {
@@ -124,12 +124,11 @@ export async function createBriefFromPrompt(
     '- Write plain text; no markdown syntax inside field values.',
   ].join('\n');
 
-  const { object, usedModel, primaryError } = await generateObjectWithFallback({
+  const { object, usedProvider, primaryError } = await generateObjectWithFallback({
     schema: BriefPayloadSchema,
     system: systemPrompt,
     prompt: `${sourceHeader}${trimmed}`,
-    primary: geminiFlash,
-    fallback: deepseekChat,
+    models: getModelChain(),
   });
 
   const [row] = await db
@@ -146,7 +145,7 @@ export async function createBriefFromPrompt(
     inputHash: sha256(trimmed),
     outputHash: sha256(JSON.stringify(object)),
     metadata: {
-      model: usedModel === 'primary' ? 'gemini' : 'deepseek-fallback',
+      model: usedProvider,
       ...(primaryError ? { primaryError } : {}),
       ...(opts?.sourceLabel
         ? { source: opts.sourceLabel, sourceUrl: opts.sourceUrl ?? null }
@@ -168,7 +167,7 @@ export async function condenseBrief(briefId: string, userId: string) {
 
   const researchContext = formatResearchContextForPrompt(research);
 
-  const { object, usedModel, primaryError } = await generateObjectWithFallback({
+  const { object, usedProvider, primaryError } = await generateObjectWithFallback({
     schema: CondensedBriefSchema,
     system: [
       'You condense marketing briefs. Preserve every constraint and KPI verbatim. Be concise and factual.',
@@ -181,6 +180,7 @@ export async function condenseBrief(briefId: string, userId: string) {
       .filter(Boolean)
       .join('\n'),
     prompt: `Brief JSON:\n${JSON.stringify(brief.payload, null, 2)}`,
+    models: getModelChain(),
   });
 
   const [artifact] = await db
@@ -202,7 +202,7 @@ export async function condenseBrief(briefId: string, userId: string) {
     targetType: 'brief',
     targetId: briefId,
     outputHash: sha256(JSON.stringify(object)),
-    metadata: { model: usedModel, fallbackReason: primaryError ?? null },
+    metadata: { model: usedProvider, fallbackReason: primaryError ?? null },
   });
 
   return artifact;

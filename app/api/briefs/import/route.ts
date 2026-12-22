@@ -68,17 +68,24 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ brief: row }, { status: 201 });
   } catch (e: any) {
-    const cause = e?.cause;
-    const message = cause?.message ?? e?.message ?? 'Import failed';
-    console.error('POST /api/briefs/import failed:', message, cause);
+    const raw = e?.message ?? 'Agent failed';
+    console.error('POST /api/briefs failed:', raw);
+
+    const quota = /quota|rate.?limit|free_tier|429/i.test(raw);
+    const billing = /insufficient balance|402|billing/i.test(raw);
+    const auth = /api key|unauthorized|401/i.test(raw);
+
+    const userMessage = quota
+      ? 'AI quota reached across providers. Add credit to one provider or try again later.'
+      : billing
+        ? 'AI providers have no credit remaining. Top up Groq or OpenRouter and try again.'
+        : auth
+          ? 'An AI provider key is missing or invalid. Check GROQ_API_KEY and OPENROUTER_API_KEY.'
+          : 'The AI provider is temporarily unavailable. Please try again.';
+
     return NextResponse.json(
-      {
-        error: message,
-        ...(process.env.NODE_ENV === 'development'
-          ? { stack: String(e?.stack ?? e) }
-          : {}),
-      },
-      { status: 500 }
+      { error: userMessage },
+      { status: quota || billing ? 503 : auth ? 500 : 502 }
     );
   }
 }
