@@ -135,7 +135,7 @@ export async function runCompetitorResearch(input: {
 
   // Step 2: Synthesize a source-cited document
   const { object } = await generateObject({
-    model: geminiFlash,
+    model: deepseekChat,
     schema: ResearchDocumentSchema,
     system: [
       'You are a competitive research analyst for the studio below.',
