@@ -5,7 +5,7 @@ import { db } from '@/lib/db';
 import { briefs, artifacts } from '@/lib/db/schema';
 import { writeAudit } from '@/lib/audit';
 import { sha256 } from '@/lib/crypto';
-import { geminiFlash } from '@/lib/models';
+import { geminiFlash, deepseekChat } from '@/lib/models';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 import {
