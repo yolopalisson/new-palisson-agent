@@ -63,7 +63,7 @@ export async function generateContentPack(input: {
   const researchContext = formatResearchContextForPrompt(research);
 
   const { object } = await generateObject({
-    model: geminiFlash,
+    model: deepseekChat,
     schema: ContentPackSchema,
     system: [
       'You write multi-channel marketing content for the studio below.',
