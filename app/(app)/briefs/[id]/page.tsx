@@ -57,6 +57,36 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function BriefList({
+  title,
+  items,
+  ordered = false,
+}: {
+  title: string;
+  items?: string[] | null;
+  ordered?: boolean;
+}) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div>
+      <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">{title}</h3>
+      {ordered ? (
+        <ol className="list-decimal pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
+          {items.map((item, i) => (
+            <li key={i}>{item}</li>
+          ))}
+        </ol>
+      ) : (
+        <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
+          {items.map((item, i) => (
+            <li key={i}>{item}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function BriefDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [data, setData] = useState<Detail | null>(null);
@@ -207,6 +237,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
   const outreach = artifacts.filter((a) => a.type === 'outreach');
   const research = artifacts.filter((a) => a.type === 'research');
   const contentPacks = artifacts.filter((a) => a.type === 'content_pack');
+  const p = brief.payload ?? {};
 
   return (
     <div className="space-y-8">
@@ -283,53 +314,129 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
 
       <section
         aria-labelledby="details-heading"
-        className="pal-card pal-enter p-5 sm:p-6 space-y-4"
+        className="pal-card pal-enter p-5 sm:p-6 space-y-5"
         style={{ animationDelay: '60ms' }}
       >
-        <h2 id="details-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
-          Brief details
-        </h2>
+        <div>
+          <h2 id="details-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
+            Brief
+          </h2>
+          {p.summary && (
+            <p className="text-sm text-[var(--pal-ink)] mt-2 leading-relaxed">{p.summary}</p>
+          )}
+        </div>
+
+        {(p.coreMessage || p.callToAction) && (
+          <div className="pal-card-muted p-4 space-y-3">
+            {p.coreMessage && (
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                  Core message
+                </h3>
+                <p className="text-base font-semibold text-[var(--pal-ink)] mt-1">
+                  {p.coreMessage}
+                </p>
+              </div>
+            )}
+            {p.callToAction && (
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                  Call to action
+                </h3>
+                <p className="text-sm text-[var(--pal-ink)] mt-1">{p.callToAction}</p>
+              </div>
+            )}
+          </div>
+        )}
+
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
               Objective
             </dt>
-            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.objective}</dd>
+            <dd className="mt-1 text-[var(--pal-ink)]">{p.objective}</dd>
           </div>
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
               Audience
             </dt>
-            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.audience}</dd>
+            <dd className="mt-1 text-[var(--pal-ink)]">{p.audience}</dd>
           </div>
+          {p.offer && (
+            <div className="sm:col-span-2">
+              <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Offer</dt>
+              <dd className="mt-1 text-[var(--pal-ink)]">{p.offer}</dd>
+            </div>
+          )}
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">KPI</dt>
-            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.kpi}</dd>
+            <dd className="mt-1 text-[var(--pal-ink)]">{p.kpi}</dd>
           </div>
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
               Deadline
             </dt>
-            <dd className="mt-1 text-[var(--pal-ink)]">{brief.payload.deadline ?? '—'}</dd>
+            <dd className="mt-1 text-[var(--pal-ink)]">{p.deadline ?? '—'}</dd>
           </div>
-          <div>
+          <div className="sm:col-span-2">
             <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
               Channels
             </dt>
             <dd className="mt-1 text-[var(--pal-ink)]">
-              {(brief.payload.channels ?? []).join(', ') || '—'}
+              {(p.channels ?? []).join(', ') || '—'}
             </dd>
           </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">
-              Constraints
-            </dt>
-            <dd className="mt-1 text-[var(--pal-ink)]">
-              {(brief.payload.constraints ?? []).join('; ') || '—'}
-            </dd>
-          </div>
+          {p.notes && (
+            <div className="sm:col-span-2">
+              <dt className="text-xs font-semibold uppercase tracking-wide pal-muted">Notes</dt>
+              <dd className="mt-1 text-[var(--pal-ink)]">{p.notes}</dd>
+            </div>
+          )}
         </dl>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <BriefList title="Audience pain points" items={p.audiencePainPoints} />
+          <BriefList title="Key messages" items={p.keyMessages} />
+          <BriefList title="Differentiators" items={p.differentiators} />
+          <BriefList title="Success metrics" items={p.successMetrics} />
+          <BriefList title="Constraints" items={p.constraints} />
+          <BriefList title="Risks / watch-outs" items={p.risks} />
+        </div>
+
+        {p.firstSteps && p.firstSteps.length > 0 && (
+          <div className="pal-card-muted p-4">
+            <BriefList title="First steps" items={p.firstSteps} ordered />
+          </div>
+        )}
       </section>
+
+      {((p.assumptions?.length ?? 0) > 0 || (p.openQuestions?.length ?? 0) > 0) && (
+        <section
+          aria-labelledby="assumptions-heading"
+          className="pal-card-muted pal-enter p-5 sm:p-6 space-y-4"
+          style={{ animationDelay: '90ms' }}
+        >
+          <h2
+            id="assumptions-heading"
+            className="text-lg font-semibold text-[var(--pal-ink)]"
+          >
+            Assumptions &amp; open questions
+          </h2>
+
+          <BriefList title="Assumptions" items={p.assumptions} />
+
+          {p.openQuestions && p.openQuestions.length > 0 && (
+            <div className="text-xs text-[var(--pal-warn-text)] bg-[var(--pal-warn-bg)] border border-[#f0d58c] rounded-lg px-3 py-2 space-y-1">
+              <p className="font-semibold">Confirm these before launch</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {p.openQuestions.map((q: string, i: number) => (
+                  <li key={i}>{q}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="recommend-heading" className="space-y-3">
         <h2 id="recommend-heading" className="text-lg font-semibold text-[var(--pal-ink)]">
@@ -606,10 +713,10 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         ) : (
           <AnimatePresence initial={false} mode="popLayout">
             {research.map((a) => {
-              const p = a.payload ?? {};
-              const markdown = researchToMarkdown(p);
-              const filename = `${sanitizeFilename(p.competitor || p.title || 'research')}.md`;
-              const docTitle = p.title ?? p.competitor ?? 'Research document';
+              const rp = a.payload ?? {};
+              const markdown = researchToMarkdown(rp);
+              const filename = `${sanitizeFilename(rp.competitor || rp.title || 'research')}.md`;
+              const docTitle = rp.title ?? rp.competitor ?? 'Research document';
 
               return (
                 <motion.article
@@ -648,7 +755,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                       >
                         Download .md
                       </button>
-                      <ExportResearchButtons payload={p} />
+                      <ExportResearchButtons payload={rp} />
                     </div>
                   </div>
 
@@ -658,60 +765,60 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
 
                   <QualityScorecard
                     type="research"
-                    payload={p}
+                    payload={rp}
                     brandVoiceCheck={a.brandVoiceCheck}
                   />
 
-                  <SearchMetaWarning meta={p.searchMeta} />
+                  <SearchMetaWarning meta={rp.searchMeta} />
 
-                  {p.overview && (
-                    <p className="text-sm text-[var(--pal-ink)] leading-relaxed">{p.overview}</p>
+                  {rp.overview && (
+                    <p className="text-sm text-[var(--pal-ink)] leading-relaxed">{rp.overview}</p>
                   )}
 
-                  {p.positioning && (
+                  {rp.positioning && (
                     <div>
                       <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">
                         Positioning
                       </h4>
                       <p className="text-sm text-[var(--pal-ink)] mt-1 leading-relaxed">
-                        {p.positioning}
+                        {rp.positioning}
                       </p>
                     </div>
                   )}
 
-                  {p.opportunitiesForPalisson && p.opportunitiesForPalisson.length > 0 && (
+                  {rp.opportunitiesForPalisson && rp.opportunitiesForPalisson.length > 0 && (
                     <div className="bg-[var(--pal-brand-soft)] border border-[#bfe0d8] rounded-lg p-3.5">
                       <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--pal-brand-ink)]">
                         Opportunities for Palisson Tech &amp; Media
                       </h4>
                       <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-brand-ink)]">
-                        {p.opportunitiesForPalisson.map((o: string, i: number) => (
+                        {rp.opportunitiesForPalisson.map((o: string, i: number) => (
                           <li key={i}>{o}</li>
                         ))}
                       </ul>
                     </div>
                   )}
 
-                  {p.recommendedActions && p.recommendedActions.length > 0 && (
+                  {rp.recommendedActions && rp.recommendedActions.length > 0 && (
                     <div>
                       <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">
                         Recommended actions
                       </h4>
                       <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
-                        {p.recommendedActions.map((o: string, i: number) => (
+                        {rp.recommendedActions.map((o: string, i: number) => (
                           <li key={i}>{o}</li>
                         ))}
                       </ul>
                     </div>
                   )}
 
-                  {p.sources && p.sources.length > 0 && (
+                  {rp.sources && rp.sources.length > 0 && (
                     <div className="border-t border-[var(--pal-border)] pt-3">
                       <h4 className="text-xs font-semibold uppercase tracking-wide pal-muted">
                         Sources
                       </h4>
                       <ol className="list-decimal pl-5 text-sm mt-1.5 space-y-1">
-                        {p.sources.map((s: { title?: string; url: string }, i: number) => (
+                        {rp.sources.map((s: { title?: string; url: string }, i: number) => (
                           <li key={i} className="break-words">
                             <a
                               href={s.url}
@@ -814,8 +921,8 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
                   Key points
                 </h3>
                 <ul className="list-disc pl-5 text-sm mt-1.5 space-y-1 text-[var(--pal-ink)]">
-                  {(a.payload.keyPoints ?? []).map((p: string, i: number) => (
-                    <li key={i}>{p}</li>
+                  {(a.payload.keyPoints ?? []).map((pt: string, i: number) => (
+                    <li key={i}>{pt}</li>
                   ))}
                 </ul>
               </div>

@@ -11,7 +11,7 @@ type BriefRow = {
   title: string;
   status: string;
   updatedAt: string;
-  payload: { objective?: string };
+  payload: { summary?: string; objective?: string };
 };
 
 export default function BriefsPage() {
@@ -52,6 +52,7 @@ export default function BriefsPage() {
       if (!q) return true;
       return (
         (b.title ?? '').toLowerCase().includes(q) ||
+        (b.payload?.summary ?? '').toLowerCase().includes(q) ||
         (b.payload?.objective ?? '').toLowerCase().includes(q)
       );
     });
@@ -174,7 +175,7 @@ export default function BriefsPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title or objective"
+              placeholder="Search title, summary, or objective"
               className="pal-input"
             />
           </div>
@@ -228,8 +229,10 @@ export default function BriefsPage() {
                       {b.status}
                     </span>
                   </div>
-                  {b.payload?.objective && (
-                    <p className="text-sm pal-muted mt-1.5 line-clamp-2">{b.payload.objective}</p>
+                  {(b.payload?.summary || b.payload?.objective) && (
+                    <p className="text-sm pal-muted mt-1.5 line-clamp-2">
+                      {b.payload?.summary ?? b.payload?.objective}
+                    </p>
                   )}
                 </Link>
               </li>

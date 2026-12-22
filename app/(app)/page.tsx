@@ -213,7 +213,9 @@ export default async function HomePage() {
                 <Link
                   href={item.href}
                   className={`${
-                    item.done ? 'pal-btn-compact pal-btn-secondary' : 'pal-btn-compact pal-btn-primary'
+                    item.done
+                      ? 'pal-btn-compact pal-btn-secondary'
+                      : 'pal-btn-compact pal-btn-primary'
                   } pal-focus w-full sm:w-auto justify-center`}
                 >
                   {item.action}
@@ -372,7 +374,8 @@ export default async function HomePage() {
         ) : (
           <ul className="space-y-3">
             {recentBriefs.map((b, i) => {
-              const objective = (b.payload as any)?.objective as string | undefined;
+              const bp = (b.payload ?? {}) as any;
+              const snippet = (bp.summary ?? bp.objective) as string | undefined;
               return (
                 <li
                   key={b.id}
@@ -389,8 +392,8 @@ export default async function HomePage() {
                         {b.status}
                       </span>
                     </div>
-                    {objective && (
-                      <p className="text-sm pal-muted mt-1.5 line-clamp-2">{objective}</p>
+                    {snippet && (
+                      <p className="text-sm pal-muted mt-1.5 line-clamp-2">{snippet}</p>
                     )}
                     <p className="text-xs pal-muted mt-2.5">
                       Updated{' '}

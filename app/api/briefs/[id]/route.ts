@@ -39,7 +39,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   const existing = (brief.payload ?? {}) as Record<string, any>;
 
-  const toArray = (value: unknown, splitter: RegExp, stripBullet = false): string[] | undefined => {
+  const toArray = (
+    value: unknown,
+    splitter: RegExp,
+    stripBullet = false
+  ): string[] | undefined => {
     if (value === undefined) return undefined;
     if (Array.isArray(value)) {
       return value
@@ -63,40 +67,58 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return undefined;
   };
 
+  const asText = (value: unknown, fallback: string): string => {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    return fallback;
+  };
+
+  const existingArray = (key: string): string[] => {
+    const v = existing[key];
+    if (!Array.isArray(v)) return [];
+    return v.filter((item): item is string => typeof item === 'string');
+  };
+
+  const offerInput = asOptionalText(body.offer);
+  const deadlineInput = asOptionalText(body.deadline);
+  const notesInput = asOptionalText(body.notes);
+
   const candidate = {
-    title:
-      typeof body.title === 'string' && body.title.trim()
-        ? body.title.trim()
-        : existing.title ?? brief.title,
-    objective:
-      typeof body.objective === 'string' && body.objective.trim()
-        ? body.objective.trim()
-        : existing.objective,
-    audience:
-      typeof body.audience === 'string' && body.audience.trim()
-        ? body.audience.trim()
-        : existing.audience,
-    channels:
-      toArray(body.channels, /[,;\n]+/) ?? existing.channels ?? [],
-    kpi:
-      typeof body.kpi === 'string' && body.kpi.trim() ? body.kpi.trim() : existing.kpi,
-    constraints:
-      toArray(body.constraints, /\r?\n/, true) ?? existing.constraints ?? [],
-    deadline:
-      asOptionalText(body.deadline) !== undefined
-        ? asOptionalText(body.deadline)
-        : existing.deadline ?? null,
-    notes:
-      asOptionalText(body.notes) !== undefined
-        ? asOptionalText(body.notes)
-        : existing.notes ?? null,
+    title: asText(body.title, existing.title ?? brief.title),
+    summary: asText(body.summary, existing.summary ?? existing.objective ?? ''),
+    objective: asText(body.objective, existing.objective ?? ''),
+    audience: asText(body.audience, existing.audience ?? ''),
+    audiencePainPoints:
+      toArray(body.audiencePainPoints, /\r?\n/, true) ??
+      existingArray('audiencePainPoints'),
+    offer: offerInput !== undefined ? offerInput : existing.offer ?? null,
+    coreMessage: asText(body.coreMessage, existing.coreMessage ?? existing.objective ?? ''),
+    keyMessages: toArray(body.keyMessages, /\r?\n/, true) ?? existingArray('keyMessages'),
+    differentiators:
+      toArray(body.differentiators, /\r?\n/, true) ?? existingArray('differentiators'),
+    callToAction: asText(body.callToAction, existing.callToAction ?? ''),
+    channels: toArray(body.channels, /[,;\n]+/) ?? existingArray('channels'),
+    kpi: asText(body.kpi, existing.kpi ?? ''),
+    successMetrics:
+      toArray(body.successMetrics, /\r?\n/, true) ?? existingArray('successMetrics'),
+    constraints: toArray(body.constraints, /\r?\n/, true) ?? existingArray('constraints'),
+    risks: toArray(body.risks, /\r?\n/, true) ?? existingArray('risks'),
+    deadline: deadlineInput !== undefined ? deadlineInput : existing.deadline ?? null,
+    firstSteps: toArray(body.firstSteps, /\r?\n/, true) ?? existingArray('firstSteps'),
+    assumptions: toArray(body.assumptions, /\r?\n/, true) ?? existingArray('assumptions'),
+    openQuestions:
+      toArray(body.openQuestions, /\r?\n/, true) ?? existingArray('openQuestions'),
+    notes: notesInput !== undefined ? notesInput : existing.notes ?? null,
   };
 
   const parsed = BriefPayloadSchema.safeParse(candidate);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     return NextResponse.json(
-      { error: first ? `${first.path.join('.') || 'payload'}: ${first.message}` : 'Invalid brief payload.' },
+      {
+        error: first
+          ? `${first.path.join('.') || 'payload'}: ${first.message}`
+          : 'Invalid brief payload.',
+      },
       { status: 400 }
     );
   }
@@ -135,7 +157,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       and(
         eq(artifacts.userId, USER_ID),
         eq(artifacts.briefId, id),
-        inArray(artifacts.type, ['condensed_brief', 'recommendation'])
+        inArray(artifacts.type, ['condensed_brief', 'recommendation', 'content_pack'])
       )
     )
     .returning({ id: artifacts.id });

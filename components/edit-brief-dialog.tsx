@@ -5,6 +5,60 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Loader2, Pencil } from 'lucide-react';
 import { StatusLive } from '@/components/status-live';
 
+type FormState = {
+  title: string;
+  summary: string;
+  objective: string;
+  audience: string;
+  audiencePainPoints: string;
+  offer: string;
+  coreMessage: string;
+  keyMessages: string;
+  differentiators: string;
+  callToAction: string;
+  channels: string;
+  kpi: string;
+  successMetrics: string;
+  constraints: string;
+  risks: string;
+  deadline: string;
+  firstSteps: string;
+  assumptions: string;
+  openQuestions: string;
+  notes: string;
+};
+
+function listToText(list: unknown): string {
+  if (!Array.isArray(list)) return '';
+  return list.filter((x): x is string => typeof x === 'string').join('\n');
+}
+
+function formFromBrief(brief: { id: string; title: string; payload: any }): FormState {
+  const p = brief.payload ?? {};
+  return {
+    title: p.title ?? brief.title ?? '',
+    summary: p.summary ?? '',
+    objective: p.objective ?? '',
+    audience: p.audience ?? '',
+    audiencePainPoints: listToText(p.audiencePainPoints),
+    offer: p.offer ?? '',
+    coreMessage: p.coreMessage ?? '',
+    keyMessages: listToText(p.keyMessages),
+    differentiators: listToText(p.differentiators),
+    callToAction: p.callToAction ?? '',
+    channels: Array.isArray(p.channels) ? p.channels.join(', ') : '',
+    kpi: p.kpi ?? '',
+    successMetrics: listToText(p.successMetrics),
+    constraints: listToText(p.constraints),
+    risks: listToText(p.risks),
+    deadline: p.deadline ?? '',
+    firstSteps: listToText(p.firstSteps),
+    assumptions: listToText(p.assumptions),
+    openQuestions: listToText(p.openQuestions),
+    notes: p.notes ?? '',
+  };
+}
+
 export function EditBriefDialog({
   brief,
   onSaved,
@@ -18,30 +72,18 @@ export function EditBriefDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
-
-  const [title, setTitle] = useState('');
-  const [objective, setObjective] = useState('');
-  const [audience, setAudience] = useState('');
-  const [channelsText, setChannelsText] = useState('');
-  const [kpi, setKpi] = useState('');
-  const [constraintsText, setConstraintsText] = useState('');
-  const [deadline, setDeadline] = useState('');
-  const [notes, setNotes] = useState('');
+  const [form, setForm] = useState<FormState>(() => formFromBrief(brief));
 
   useEffect(() => {
     if (!open) return;
-    const p = brief.payload ?? {};
-    setTitle(p.title ?? brief.title ?? '');
-    setObjective(p.objective ?? '');
-    setAudience(p.audience ?? '');
-    setChannelsText(Array.isArray(p.channels) ? p.channels.join(', ') : '');
-    setKpi(p.kpi ?? '');
-    setConstraintsText(Array.isArray(p.constraints) ? p.constraints.join('\n') : '');
-    setDeadline(p.deadline ?? '');
-    setNotes(p.notes ?? '');
+    setForm(formFromBrief(brief));
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  }
 
   function splitLines(text: string): string[] {
     return text
@@ -61,7 +103,12 @@ export function EditBriefDialog({
     e.preventDefault();
     setError(null);
 
-    if (!title.trim() || !objective.trim() || !audience.trim() || !kpi.trim()) {
+    if (
+      !form.title.trim() ||
+      !form.objective.trim() ||
+      !form.audience.trim() ||
+      !form.kpi.trim()
+    ) {
       setError('Title, objective, audience, and KPI are required.');
       return;
     }
@@ -73,14 +120,26 @@ export function EditBriefDialog({
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        title: title.trim(),
-        objective: objective.trim(),
-        audience: audience.trim(),
-        channels: splitCsv(channelsText),
-        kpi: kpi.trim(),
-        constraints: splitLines(constraintsText),
-        deadline: deadline.trim() || null,
-        notes: notes.trim() || null,
+        title: form.title.trim(),
+        summary: form.summary.trim(),
+        objective: form.objective.trim(),
+        audience: form.audience.trim(),
+        audiencePainPoints: splitLines(form.audiencePainPoints),
+        offer: form.offer.trim() || null,
+        coreMessage: form.coreMessage.trim(),
+        keyMessages: splitLines(form.keyMessages),
+        differentiators: splitLines(form.differentiators),
+        callToAction: form.callToAction.trim(),
+        channels: splitCsv(form.channels),
+        kpi: form.kpi.trim(),
+        successMetrics: splitLines(form.successMetrics),
+        constraints: splitLines(form.constraints),
+        risks: splitLines(form.risks),
+        deadline: form.deadline.trim() || null,
+        firstSteps: splitLines(form.firstSteps),
+        assumptions: splitLines(form.assumptions),
+        openQuestions: splitLines(form.openQuestions),
+        notes: form.notes.trim() || null,
       }),
     });
 
@@ -96,6 +155,9 @@ export function EditBriefDialog({
     setOpen(false);
     await onSaved();
   }
+
+  const labelClass = 'block text-sm font-medium text-[var(--pal-ink)] mb-1.5';
+  const hintClass = 'text-xs pal-muted mt-1';
 
   return (
     <>
@@ -121,7 +183,7 @@ export function EditBriefDialog({
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm" />
           <Dialog.Content
             aria-describedby="edit-brief-description"
-            className="pal-glass-strong pal-card fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 p-5 sm:p-6 space-y-4 border border-[var(--pal-border)]"
+            className="pal-glass-strong pal-card fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-2xl max-h-[90vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 p-5 sm:p-6 space-y-4 border border-[var(--pal-border)]"
           >
             <div>
               <Dialog.Title className="text-lg font-semibold text-[var(--pal-ink)]">
@@ -132,119 +194,318 @@ export function EditBriefDialog({
               </Dialog.Description>
             </div>
 
-            <form onSubmit={onSubmit} aria-busy={busy} className="space-y-3">
-              <div>
-                <label htmlFor="eb-title" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                  Title
-                </label>
-                <input
-                  id="eb-title"
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="pal-input"
-                />
-              </div>
+            <form onSubmit={onSubmit} aria-busy={busy} className="space-y-5">
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                  Overview
+                </h3>
 
-              <div>
-                <label htmlFor="eb-objective" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                  Objective
-                </label>
-                <textarea
-                  id="eb-objective"
-                  rows={3}
-                  required
-                  value={objective}
-                  onChange={(e) => setObjective(e.target.value)}
-                  className="pal-input"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="eb-audience" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                    Audience
+                  <label htmlFor="eb-title" className={labelClass}>
+                    Title
                   </label>
                   <input
-                    id="eb-audience"
+                    id="eb-title"
                     type="text"
                     required
-                    value={audience}
-                    onChange={(e) => setAudience(e.target.value)}
+                    value={form.title}
+                    onChange={(e) => setField('title', e.target.value)}
                     className="pal-input"
                   />
                 </div>
+
                 <div>
-                  <label htmlFor="eb-kpi" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                    KPI
+                  <label htmlFor="eb-summary" className={labelClass}>
+                    Summary
                   </label>
-                  <input
-                    id="eb-kpi"
-                    type="text"
+                  <textarea
+                    id="eb-summary"
+                    rows={2}
+                    value={form.summary}
+                    onChange={(e) => setField('summary', e.target.value)}
+                    className="pal-input"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="eb-objective" className={labelClass}>
+                    Objective
+                  </label>
+                  <textarea
+                    id="eb-objective"
+                    rows={2}
                     required
-                    value={kpi}
-                    onChange={(e) => setKpi(e.target.value)}
+                    value={form.objective}
+                    onChange={(e) => setField('objective', e.target.value)}
                     className="pal-input"
                   />
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="eb-audience" className={labelClass}>
+                      Audience
+                    </label>
+                    <input
+                      id="eb-audience"
+                      type="text"
+                      required
+                      value={form.audience}
+                      onChange={(e) => setField('audience', e.target.value)}
+                      className="pal-input"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="eb-offer" className={labelClass}>
+                      Offer (optional)
+                    </label>
+                    <input
+                      id="eb-offer"
+                      type="text"
+                      value={form.offer}
+                      onChange={(e) => setField('offer', e.target.value)}
+                      className="pal-input"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label htmlFor="eb-channels" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                  Channels (comma-separated)
-                </label>
-                <input
-                  id="eb-channels"
-                  type="text"
-                  value={channelsText}
-                  onChange={(e) => setChannelsText(e.target.value)}
-                  placeholder="SEO, Email, Social"
-                  className="pal-input"
-                />
-              </div>
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                  Messaging
+                </h3>
 
-              <div>
-                <label htmlFor="eb-constraints" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                  Constraints (one per line)
-                </label>
-                <textarea
-                  id="eb-constraints"
-                  rows={3}
-                  value={constraintsText}
-                  onChange={(e) => setConstraintsText(e.target.value)}
-                  placeholder={'Budget capped\nNo new photography'}
-                  className="pal-input"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="eb-coreMessage" className={labelClass}>
+                      Core message
+                    </label>
+                    <input
+                      id="eb-coreMessage"
+                      type="text"
+                      value={form.coreMessage}
+                      onChange={(e) => setField('coreMessage', e.target.value)}
+                      className="pal-input"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="eb-callToAction" className={labelClass}>
+                      Call to action
+                    </label>
+                    <input
+                      id="eb-callToAction"
+                      type="text"
+                      value={form.callToAction}
+                      onChange={(e) => setField('callToAction', e.target.value)}
+                      className="pal-input"
+                    />
+                  </div>
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="eb-deadline" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                    Deadline (optional)
+                  <label htmlFor="eb-painPoints" className={labelClass}>
+                    Audience pain points
+                  </label>
+                  <textarea
+                    id="eb-painPoints"
+                    rows={3}
+                    value={form.audiencePainPoints}
+                    onChange={(e) => setField('audiencePainPoints', e.target.value)}
+                    placeholder={'One per line\nGoing back and forth for weeks\nUnsure who stays on after launch'}
+                    className="pal-input"
+                  />
+                  <p className={hintClass}>One per line.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="eb-keyMessages" className={labelClass}>
+                      Key messages
+                    </label>
+                    <textarea
+                      id="eb-keyMessages"
+                      rows={3}
+                      value={form.keyMessages}
+                      onChange={(e) => setField('keyMessages', e.target.value)}
+                      placeholder={'One per line\nSame team designs, builds, and stays on'}
+                      className="pal-input"
+                    />
+                    <p className={hintClass}>One per line.</p>
+                  </div>
+                  <div>
+                    <label htmlFor="eb-differentiators" className={labelClass}>
+                      Differentiators
+                    </label>
+                    <textarea
+                      id="eb-differentiators"
+                      rows={3}
+                      value={form.differentiators}
+                      onChange={(e) => setField('differentiators', e.target.value)}
+                      placeholder={'One per line\nEnd-to-end studio, no hand-offs'}
+                      className="pal-input"
+                    />
+                    <p className={hintClass}>One per line.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide pal-muted">
+                  Plan &amp; success
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="eb-kpi" className={labelClass}>
+                      KPI
+                    </label>
+                    <input
+                      id="eb-kpi"
+                      type="text"
+                      required
+                      value={form.kpi}
+                      onChange={(e) => setField('kpi', e.target.value)}
+                      className="pal-input"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="eb-deadline" className={labelClass}>
+                      Deadline (optional)
+                    </label>
+                    <input
+                      id="eb-deadline"
+                      type="text"
+                      value={form.deadline}
+                      onChange={(e) => setField('deadline', e.target.value)}
+                      placeholder="e.g. 2026-02-15"
+                      className="pal-input"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="eb-channels" className={labelClass}>
+                    Channels (comma-separated)
                   </label>
                   <input
-                    id="eb-deadline"
+                    id="eb-channels"
                     type="text"
-                    value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
-                    placeholder="e.g. 2026-02-15"
+                    value={form.channels}
+                    onChange={(e) => setField('channels', e.target.value)}
+                    placeholder="SEO, Email, LinkedIn"
                     className="pal-input"
                   />
                 </div>
+
                 <div>
-                  <label htmlFor="eb-notes" className="block text-sm font-medium text-[var(--pal-ink)] mb-1">
-                    Notes (optional)
+                  <label htmlFor="eb-successMetrics" className={labelClass}>
+                    Success metrics
                   </label>
-                  <input
-                    id="eb-notes"
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
+                  <textarea
+                    id="eb-successMetrics"
+                    rows={2}
+                    value={form.successMetrics}
+                    onChange={(e) => setField('successMetrics', e.target.value)}
+                    placeholder={'One per line\n40 qualified leads in 4 weeks'}
                     className="pal-input"
                   />
+                  <p className={hintClass}>One per line.</p>
+                </div>
+
+                <div>
+                  <label htmlFor="eb-firstSteps" className={labelClass}>
+                    First steps
+                  </label>
+                  <textarea
+                    id="eb-firstSteps"
+                    rows={3}
+                    value={form.firstSteps}
+                    onChange={(e) => setField('firstSteps', e.target.value)}
+                    placeholder={'One per line, in order\nConfirm lead magnet with client\nDraft landing page copy'}
+                    className="pal-input"
+                  />
+                  <p className={hintClass}>One per line, in order.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="eb-constraints" className={labelClass}>
+                      Constraints
+                    </label>
+                    <textarea
+                      id="eb-constraints"
+                      rows={3}
+                      value={form.constraints}
+                      onChange={(e) => setField('constraints', e.target.value)}
+                      placeholder={'One per line\nCampaign run time limited to 4 weeks'}
+                      className="pal-input"
+                    />
+                    <p className={hintClass}>One per line.</p>
+                  </div>
+                  <div>
+                    <label htmlFor="eb-risks" className={labelClass}>
+                      Risks / watch-outs
+                    </label>
+                    <textarea
+                      id="eb-risks"
+                      rows={3}
+                      value={form.risks}
+                      onChange={(e) => setField('risks', e.target.value)}
+                      placeholder={'One per line\nTight 4-week window'}
+                      className="pal-input"
+                    />
+                    <p className={hintClass}>One per line.</p>
+                  </div>
                 </div>
               </div>
+
+              <details className="rounded-xl border border-[var(--pal-border)] p-3.5">
+                <summary className="cursor-pointer text-sm font-semibold text-[var(--pal-ink)]">
+                  Assumptions, open questions &amp; notes
+                </summary>
+                <div className="space-y-3 mt-3">
+                  <div>
+                    <label htmlFor="eb-assumptions" className={labelClass}>
+                      Assumptions
+                    </label>
+                    <textarea
+                      id="eb-assumptions"
+                      rows={3}
+                      value={form.assumptions}
+                      onChange={(e) => setField('assumptions', e.target.value)}
+                      placeholder={'One per line\nAssumed a 4-week campaign window'}
+                      className="pal-input"
+                    />
+                    <p className={hintClass}>One per line.</p>
+                  </div>
+                  <div>
+                    <label htmlFor="eb-openQuestions" className={labelClass}>
+                      Open questions
+                    </label>
+                    <textarea
+                      id="eb-openQuestions"
+                      rows={3}
+                      value={form.openQuestions}
+                      onChange={(e) => setField('openQuestions', e.target.value)}
+                      placeholder={'One per line\nIs the budget approved?'}
+                      className="pal-input"
+                    />
+                    <p className={hintClass}>One per line.</p>
+                  </div>
+                  <div>
+                    <label htmlFor="eb-notes" className={labelClass}>
+                      Notes (optional)
+                    </label>
+                    <input
+                      id="eb-notes"
+                      type="text"
+                      value={form.notes}
+                      onChange={(e) => setField('notes', e.target.value)}
+                      className="pal-input"
+                    />
+                  </div>
+                </div>
+              </details>
 
               {error && (
                 <p
