@@ -14,6 +14,8 @@ import { SearchMetaWarning } from '@/components/search-meta-warning';
 import { QualityScorecard } from '@/components/quality-scorecard';
 import { ContentPackSection } from '@/components/content-pack-section';
 import { ExportResearchButtons } from '@/components/export-research-buttons';
+import { BriefCompletenessBadge } from '@/components/brief-completeness-badge';
+import { computeBriefCompleteness } from '@/lib/quality';
 import {
   condensedBriefToText,
   downloadTextFile,
@@ -238,6 +240,7 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
   const research = artifacts.filter((a) => a.type === 'research');
   const contentPacks = artifacts.filter((a) => a.type === 'content_pack');
   const p = brief.payload ?? {};
+  const completeness = computeBriefCompleteness(brief);
 
   return (
     <div className="space-y-8">
@@ -258,9 +261,12 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--pal-ink)] mt-1">
             {brief.title}
           </h1>
-          <p className="text-sm pal-muted mt-1">
-            Status: {brief.status} · Version {brief.version ?? 1}
-          </p>
+          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+            <span className="text-sm pal-muted">
+              Status: {brief.status} · Version {brief.version ?? 1}
+            </span>
+            <BriefCompletenessBadge brief={brief} showMissing />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full lg:flex lg:flex-wrap lg:items-center lg:w-auto lg:justify-end">
@@ -406,6 +412,18 @@ export default function BriefDetailPage({ params }: { params: Promise<{ id: stri
         {p.firstSteps && p.firstSteps.length > 0 && (
           <div className="pal-card-muted p-4">
             <BriefList title="First steps" items={p.firstSteps} ordered />
+          </div>
+        )}
+
+        {completeness.missing.length > 0 && (
+          <div className="pal-card-muted p-4 text-sm">
+            <p className="font-semibold text-[var(--pal-ink)]">
+              Strengthen this brief ({completeness.score}/100)
+            </p>
+            <p className="pal-muted mt-1">
+              Missing or thin: {completeness.missing.join(', ')}. Use{' '}
+              <strong>Edit brief</strong> to fill the gaps.
+            </p>
           </div>
         )}
       </section>

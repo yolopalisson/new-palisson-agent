@@ -7,6 +7,10 @@ import { sha256 } from '@/lib/crypto';
 import { geminiFlash, deepseekChat } from '@/lib/models';
 import { generateObjectWithFallback } from '@/lib/llm';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
+import {
+  getAcceptedResearchForBrief,
+  formatResearchContextForPrompt,
+} from '@/lib/research-context';
 
 export const BriefPayloadSchema = z.object({
   title: z.string().describe('Short descriptive title, under 80 characters'),
@@ -82,8 +86,6 @@ export const CondensedBriefSchema = z.object({
   recommendedFocus: z.string().describe('The single most important next focus area'),
 });
 
-/** Turn a rough prompt or imported content into a comprehensive structured brief.
- *  Primary: Gemini. Fallback: DeepSeek (handles temporary Gemini overload). */
 export async function createBriefFromPrompt(
   input: string,
   userId: string,
@@ -155,12 +157,16 @@ export async function createBriefFromPrompt(
   return row;
 }
 
-/** Condense an existing brief — DeepSeek primary, Gemini fallback. */
 export async function condenseBrief(briefId: string, userId: string) {
   const brief = await db.query.briefs.findFirst({ where: eq(briefs.id, briefId) });
   if (!brief) throw new Error('Brief not found');
 
-  const brand = await getBrandVoice(userId);
+  const [brand, research] = await Promise.all([
+    getBrandVoice(userId),
+    getAcceptedResearchForBrief(briefId, userId),
+  ]);
+
+  const researchContext = formatResearchContextForPrompt(research);
 
   const { object, usedModel, primaryError } = await generateObjectWithFallback({
     schema: CondensedBriefSchema,
@@ -168,7 +174,12 @@ export async function condenseBrief(briefId: string, userId: string) {
       'You condense marketing briefs. Preserve every constraint and KPI verbatim. Be concise and factual.',
       '',
       formatBrandVoiceForPrompt(brand),
-    ].join('\n'),
+      researchContext
+        ? `\n${researchContext}\nUse accepted competitor research only where directly relevant; do not invent competitor facts.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
     prompt: `Brief JSON:\n${JSON.stringify(brief.payload, null, 2)}`,
   });
 

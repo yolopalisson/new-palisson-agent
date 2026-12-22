@@ -6,6 +6,7 @@ import { artifacts, briefs, brandVoice } from '@/lib/db/schema';
 import { USER_ID } from '@/lib/auth';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { CountUp } from '@/components/count-up';
+import { BriefCompletenessBadge } from '@/components/brief-completeness-badge';
 
 export const dynamic = 'force-dynamic';
 
@@ -388,9 +389,12 @@ export default async function HomePage() {
                   >
                     <div className="flex items-start justify-between gap-4">
                       <span className="font-semibold text-[var(--pal-ink)]">{b.title}</span>
-                      <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded pal-badge-draft shrink-0">
-                        {b.status}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <BriefCompletenessBadge brief={b as any} />
+                        <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded pal-badge-draft">
+                          {b.status}
+                        </span>
+                      </div>
                     </div>
                     {snippet && (
                       <p className="text-sm pal-muted mt-1.5 line-clamp-2">{snippet}</p>

@@ -9,6 +9,10 @@ import { geminiFlash } from '@/lib/models';
 import { getAnalyticsSnapshot } from '@/lib/ga4/snapshot';
 import { getBrandVoice, formatBrandVoiceForPrompt } from '@/lib/brand-voice';
 import {
+  getAcceptedResearchForBrief,
+  formatResearchContextForPrompt,
+} from '@/lib/research-context';
+import {
   CONTENT_CHANNEL_IDS,
   CONTENT_CHANNEL_LABELS,
   isContentChannel,
@@ -50,10 +54,13 @@ export async function generateContentPack(input: {
     throw new Error('Select at least one channel to generate.');
   }
 
-  const [snapshot, brand] = await Promise.all([
+  const [snapshot, brand, research] = await Promise.all([
     getAnalyticsSnapshot(input.userId),
     getBrandVoice(input.userId),
+    getAcceptedResearchForBrief(input.briefId, input.userId),
   ]);
+
+  const researchContext = formatResearchContextForPrompt(research);
 
   const { object } = await generateObject({
     model: geminiFlash,
@@ -62,7 +69,12 @@ export async function generateContentPack(input: {
       'You write multi-channel marketing content for the studio below.',
       formatBrandVoiceForPrompt(brand),
       'Rules: follow the brand voice strictly and avoid every banned phrase. Plainspoken, specific, no hype, no fabricated claims or metrics. Write plain text only (no markdown headings or bullets). Return exactly one piece per requested channel, in the requested order. Match each channel’s natural format and length.',
-    ].join('\n\n'),
+      researchContext
+        ? 'If accepted competitor research is provided, use it only for grounded positioning context; do not invent facts beyond it.'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
     prompt: JSON.stringify(
       {
         brief: brief.payload,
@@ -70,6 +82,7 @@ export async function generateContentPack(input: {
           id,
           label: CONTENT_CHANNEL_LABELS[id],
         })),
+        acceptedResearch: researchContext || null,
         ga4Snapshot: snapshot.connected
           ? { channels: snapshot.channels.slice(0, 5) }
           : { connected: false },
@@ -79,7 +92,6 @@ export async function generateContentPack(input: {
     ),
   });
 
-  // Keep only requested channels, preserving requested order
   const byChannel = new Map(object.pieces.map((p) => [p.channel, p]));
   const ordered = requested
     .map((c) => byChannel.get(c))

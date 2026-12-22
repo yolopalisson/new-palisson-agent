@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { StatusLive } from '@/components/status-live';
 import { ImportBriefDialog } from '@/components/import-brief-dialog';
+import { BriefCompletenessBadge } from '@/components/brief-completeness-badge';
 
 type BriefRow = {
   id: string;
@@ -225,9 +226,12 @@ export default function BriefsPage() {
                 >
                   <div className="flex items-start justify-between gap-4">
                     <span className="font-semibold text-[var(--pal-ink)]">{b.title}</span>
-                    <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded pal-badge-draft shrink-0">
-                      {b.status}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <BriefCompletenessBadge brief={b} />
+                      <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded pal-badge-draft">
+                        {b.status}
+                      </span>
+                    </div>
                   </div>
                   {(b.payload?.summary || b.payload?.objective) && (
                     <p className="text-sm pal-muted mt-1.5 line-clamp-2">

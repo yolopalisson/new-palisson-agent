@@ -251,3 +251,60 @@ export function formatReadingTime(sec: number): string {
   if (sec < 60) return `${sec}s read`;
   return `${Math.max(1, Math.round(sec / 60))} min read`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Brief completeness                                                  */
+/* ------------------------------------------------------------------ */
+
+export type BriefCompleteness = {
+  score: number;
+  label: 'strong' | 'good' | 'thin';
+  missing: string[];
+};
+
+export function computeBriefCompleteness(brief: {
+  title?: string | null;
+  payload?: any;
+}): BriefCompleteness {
+  const p = brief?.payload ?? {};
+  const title = (brief?.title ?? p.title ?? '').toString().trim();
+
+  const hasText = (v: unknown): boolean => typeof v === 'string' && v.trim().length > 0;
+  const listLen = (v: unknown): number =>
+    Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()).length : 0;
+
+  const checks: { label: string; weight: number; ok: boolean }[] = [
+    { label: 'Title', weight: 5, ok: title.length > 0 },
+    { label: 'Summary', weight: 5, ok: hasText(p.summary) },
+    { label: 'Objective', weight: 10, ok: hasText(p.objective) },
+    { label: 'Audience', weight: 10, ok: hasText(p.audience) },
+    { label: 'Core message', weight: 8, ok: hasText(p.coreMessage) },
+    { label: 'Call to action', weight: 8, ok: hasText(p.callToAction) },
+    { label: 'Channels', weight: 8, ok: listLen(p.channels) > 0 },
+    { label: 'KPI', weight: 10, ok: hasText(p.kpi) },
+    { label: 'Constraints', weight: 6, ok: listLen(p.constraints) > 0 },
+    { label: 'Deadline', weight: 4, ok: hasText(p.deadline) },
+    { label: 'Audience pain points', weight: 6, ok: listLen(p.audiencePainPoints) >= 2 },
+    { label: 'Key messages', weight: 6, ok: listLen(p.keyMessages) >= 3 },
+    { label: 'Differentiators', weight: 4, ok: listLen(p.differentiators) >= 1 },
+    { label: 'Success metrics', weight: 4, ok: listLen(p.successMetrics) >= 1 },
+    { label: 'First steps', weight: 6, ok: listLen(p.firstSteps) >= 3 },
+  ];
+
+  let score = 0;
+  const missing: string[] = [];
+
+  for (const c of checks) {
+    if (c.ok) score += c.weight;
+    else missing.push(c.label);
+  }
+
+  if (listLen(p.openQuestions) > 0) {
+    score = Math.min(score, 90);
+  }
+
+  const label: BriefCompleteness['label'] =
+    score >= 85 ? 'strong' : score >= 60 ? 'good' : 'thin';
+
+  return { score, label, missing };
+}
