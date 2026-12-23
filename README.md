@@ -2,7 +2,7 @@
 
 > An AI-powered growth and operations platform that connects business data, marketing strategy and execution.
 
-Every project at Palisson Tech & Media runs through the studio from first conversation to launch: design, front-end, and the technical foundations underneath. The same team designs it, builds it, and stays on it. **Palisson Intelligence** is the internal tool that supports that work: it connects live Google Analytics data to campaign briefs, recommendations, outreach drafts, multi-channel content, and competitor research, with a single-owner sign-in, an append-only audit trail, and human approval before any email is sent.
+Every project at Palisson runs through the studio from first conversation to launch: design, front-end, and the technical foundations underneath. The same team designs it, builds it, and stays on it. **Palisson Intelligence** is the internal tool that supports that work: it connects live Google Analytics data to comprehensive campaign briefs, recommendations, outreach drafts, multi-channel content, and competitor research, with a single-owner sign-in, an append-only audit trail, and human approval before any email is sent.
 
 ---
 
@@ -14,7 +14,7 @@ Every project at Palisson Tech & Media runs through the studio from first conver
 4. [Technology stack](#technology-stack)
 5. [Database schema](#database-schema)
 6. [Security & privacy model](#security--privacy-model)
-7. [AI model routing](#ai-model-routing)
+7. [AI model routing & fallback chain](#ai-model-routing--fallback-chain)
 8. [Getting started](#getting-started)
 9. [Environment variables](#environment-variables)
 10. [NPM scripts](#npm-scripts)
@@ -33,18 +33,18 @@ Every project at Palisson Tech & Media runs through the studio from first conver
 
 Palisson Intelligence is a **single-user** web application that turns rough marketing intent or imported material into structured, grounded work products:
 
-- **Live Google Analytics (GA4)** — read-only OAuth connection to the studio's GA4 property. 7/28/90-day range picker, KPI summary cards, sessions and conversions trend chart, and a channel performance table. The 28-day snapshot grounds the recommendation and outreach agents.
-- **Briefs** — a rough prompt, pasted text, or a fetched URL becomes a structured campaign brief (objective, audience, channels, KPI, constraints, deadline, notes). Briefs can be edited, deleted, condensed into a one-page summary, and asked for ranked next actions.
-- **Recommendations** — ranked concrete next actions with rationale, priority, confidence, and action type, grounded in the brief and the latest GA4 snapshot. Never invents metrics.
-- **Outreach drafts** — draft emails written in Palisson's brand voice, grounded in the brief and GA4 data. Drafts are editable (To, CC, Subject, Body), keep a version history, must be approved by a human, and are sent through the studio's Titan SMTP mailbox only after explicit confirmation.
-- **Multi-channel content** — one run generates a content pack for the selected channels (LinkedIn post, email newsletter, landing page copy, short social post, SEO meta description) from a brief and the saved brand voice, with per-piece copy buttons and pack-level variants.
-- **Competitor research** — open-web research through Tavily followed by source-cited synthesis: overview, positioning, offerings, strengths, opportunities for Palisson, recommended actions, and a verified source list. Partial search failures are surfaced, variants can be compared side by side, and documents export to Markdown, PDF, or DOCX.
+- **Live Google Analytics (GA4)** — read-only OAuth connection to the studio's GA4 property. 7/28/90-day range picker, KPI summary cards, sessions and conversions trend chart, and a channel performance table. The 28-day snapshot grounds the recommendation, outreach, and content agents.
+- **Comprehensive briefs** — a rough prompt, pasted text, or a fetched URL becomes a structured campaign brief with `summary`, `objective`, `audience`, `audiencePainPoints`, `offer`, `coreMessage`, `keyMessages`, `differentiators`, `callToAction`, `channels`, `kpi`, `successMetrics`, `constraints`, `risks`, `deadline`, `firstSteps`, `assumptions`, `openQuestions`, and `notes`. Briefs can be edited, deleted, scored for completeness, condensed, and asked for ranked next actions.
+- **Recommendations** — ranked concrete next actions with rationale, priority, confidence, and action type, grounded in the brief, accepted competitor research, and the latest GA4 snapshot. Never invents metrics.
+- **Outreach drafts** — draft emails written in Palisson's brand voice, grounded in the brief, accepted research, and GA4 data. Drafts are editable (To, CC, Subject, Body), keep a version history, must be approved by a human, and are sent through the studio's Titan SMTP mailbox only after explicit confirmation.
+- **Multi-channel content** — one run generates a content pack for the selected channels (LinkedIn post, email newsletter, landing page copy, short social post, SEO meta description) from the brief, accepted research, and the saved brand voice, with per-piece copy buttons and pack-level variants.
+- **Competitor research** — open-web research through Tavily followed by source-cited synthesis: overview, positioning, offerings, strengths, opportunities for Palisson, recommended actions, and a verified source list. Partial search failures are surfaced, variants can be compared side by side, accepted research feeds back into brief workflows, and documents export to Markdown, PDF, or DOCX.
 - **Brand voice** — a structured profile (positioning summary, tone attributes, banned phrases, proof points, website, default signature) stored in Postgres and injected into every agent prompt. A deterministic check flags banned phrases on artifacts without another model call.
+- **Brief & artifact quality checks** — deterministic quality scorecard on artifacts (quality score, word count, reading time, source count, banned phrases) and a deterministic brief completeness scorecard (0–100 score + missing-field list) shown on lists, detail, and dashboard.
 - **Variant workflow** — condense, recommend, research, and content packs can each be run multiple times. Each run produces a variant. Accepting one marks it approved and removes the others in the same group; rejecting keeps it visible, dimmed.
-- **Quality scorecard** — deterministic metrics on each artifact (quality score out of 100, word count, reading time, source count for research, banned-phrase count) shown as compact chips.
 - **Global search** — one search page across briefs, research, outreach drafts, condensed briefs, recommendations, and content packs.
 - **Import & export** — import a brief from pasted text or a public URL (SSRF-safe fetch); export research as Markdown, PDF, or DOCX; copy outreach emails, condensed summaries, research Markdown, content pieces, and whole packs.
-- **Audit log** — append-only record of sign-ins, OAuth events, brief creation/import/edits, condensation, recommendations, outreach drafts, edits, approvals, sends, failures, variant decisions, content generation, research runs, deletions, and brand voice changes.
+- **Audit log** — append-only record of sign-ins, OAuth events, brief creation/import/edits, condensation, recommendations, outreach drafts, edits, approvals, sends, failures, variant decisions, content generation, research runs, deletions, and brand voice changes, including which AI provider actually served each call.
 
 ---
 
@@ -57,7 +57,7 @@ Password-based single-owner sign-in. The password is stored only in the environm
 - **Setup checklist** appears while any of the five setup steps are incomplete (connect GA4, set brand voice, create a brief, run research, configure email). Shows a progress bar, per-item status, and action links; disappears when everything is done.
 - 28-day GA4 snapshot (sessions, conversions, top channel) rendered inside a Suspense boundary with a timeout so the rest of the dashboard paints first.
 - Counts of pending approvals, briefs, and research documents.
-- The five most recently updated briefs.
+- The five most recently updated briefs, with `summary` preferred over `objective` for snippets and a **Brief NN/100** completeness badge.
 
 ### 3. Search (`/search`)
 - Server-rendered GET search across **briefs**, **research**, **outreach**, **condensed briefs**, **recommendations**, and **content packs** using Postgres `ILIKE` on titles and `payload::text` (wildcards escaped).
@@ -73,14 +73,15 @@ Password-based single-owner sign-in. The password is stored only in the environm
 - **Disconnect** revokes the refresh token at Google (best-effort), deletes the local token row, and writes a `disconnect_ga4` audit event.
 
 ### 5. Briefs (`/briefs`, `/briefs/[id]`)
-- **Create** — a plain-language prompt is converted by Gemini into a structured brief.
+- **Create** — a plain-language prompt is converted by the AI chain into a comprehensive structured brief with objective, core message, pain points, key messages, differentiators, CTA, channels, KPIs, success metrics, constraints, risks, first steps, assumptions, and open questions.
 - **Import brief** — dialog with two tabs:
   - **Paste text** — paste a proposal, page copy, or notes; the Brief Agent structures it.
   - **From URL** — a public URL is fetched server-side with SSRF protection (http/https only, private/loopback/link-local/metadata hosts blocked after DNS resolution, redirect cap, 10s timeout, response size cap), HTML is converted to readable text, and the Brief Agent structures a brief from it. Audited as `import_brief` with the source URL.
-- **Edit brief** — dialog to edit title, objective, audience, channels, KPI, constraints (one per line), deadline, and notes; validation runs against the same Zod brief schema; bumps `version` and audits `update_brief`.
+- **Edit brief** — dialog to edit the full comprehensive schema (including assumptions, open questions, first steps, risks, success metrics, key messages, pain points, core message, CTA); validation runs against the same Zod brief schema; bumps `version` and audits `update_brief`.
 - **Delete brief** — confirmation dialog; removes the brief and its condensed, recommendation, and content-pack artifacts; keeps outreach drafts and linked research (their `brief_id` becomes `null`); audits `delete_brief`.
-- **Condense** — DeepSeek (primary) or Gemini (fallback) produces a one-page summary with key points, KPIs, constraints, and a recommended focus.
-- **Suggest next actions** — DeepSeek (primary) or Gemini (fallback) produces a ranked list of next actions.
+- **Brief completeness scorecard** — deterministic score out of 100 with `missing` field list; shown as a badge on `/briefs`, `/briefs/[id]` header, and dashboard; the detail page shows a “Strengthen this brief” hint when gaps exist.
+- **Condense** — the AI chain produces a one-page summary with key points, KPIs, constraints, and a recommended focus, using accepted research where relevant.
+- **Suggest next actions** — the AI chain produces a ranked list of next actions grounded in brief + accepted research + GA4.
 - **Multi-channel content** — select channels and generate a content pack; each pack shows brand-voice badge, quality chips, summary, and per-piece cards with **Copy**, plus pack-level **Copy pack**, **Accept variant**, and **Reject**.
 - **Draft outreach** — form for recipient email, optional name, and optional notes; produces an outreach draft that waits in Approvals.
 - **Linked research** — shows competitor research documents linked to this brief (with status, brand-voice badge, quality scorecard, partial-search warning, overview, positioning, opportunities, actions, sources, and **Copy Markdown / Download .md / Export PDF / Export DOCX**). An empty-state links to `/research?briefId=<id>`, which pre-selects the brief.
@@ -98,11 +99,11 @@ Password-based single-owner sign-in. The password is stored only in the environm
 - **Quality & brand-voice chips** — deterministic scorecard and banned-phrase check appear on each card.
 
 ### 7. Research (`/research`)
-- **Run research** — three Tavily queries execute in parallel (overview, positioning/pricing, recent projects/focus). Results are passed to Gemini inside `<untrusted_search_results>` tags as untrusted data.
+- **Run research** — three Tavily queries execute in parallel (overview, positioning/pricing, recent projects/focus). Results are passed to the AI chain inside `<untrusted_search_results>` tags as untrusted data.
 - **Partial-failure visibility** — each query is tracked individually. If some queries fail but others return results, the document is still created and a warning lists which queries failed and why; the warning is also included in Markdown/PDF/DOCX exports, and `searchMeta` is stored on the artifact and in the audit metadata. If all queries fail, the request fails with the per-query reasons.
 - **Source verification** — only URLs actually returned by Tavily and using `http`/`https` survive into the document.
 - **Variant comparison** — when more than one variant exists for the same competitor (case-insensitive competitor/title grouping), each card gets a **Compare** button that opens a side-by-side dialog (stacked on mobile) with Variant A / Variant B selectors.
-- **Variant controls** — accepting a research document removes other variants of the **same competitor**; research for other competitors is preserved.
+- **Variant controls** — accepting a research document removes other variants of the **same competitor**; research for other competitors is preserved. Accepted research linked to a brief automatically feeds subsequent condense, recommend, outreach, and content runs for that brief.
 - **Search & status filter** — client-side search on competitor/title and status dropdown.
 - **Export** — **Copy Markdown**, **Download .md**, **Export PDF**, **Export DOCX** (client-side generation with dynamic imports), and **Delete**.
 
@@ -144,8 +145,9 @@ flowchart LR
     subgraph External
         GA4[(Google Analytics Data API)]
         OAuth[(Google OAuth)]
-        Gemini[(Gemini)]
-        DeepSeek[(DeepSeek)]
+        Gemini[(Gemini 3.6 Flash)]
+        Groq[(Groq: gpt-oss-120b)]
+        OpenRouter[(OpenRouter free)]
         Tavily[(Tavily Search)]
         Titan[(Titan SMTP)]
         Web[(Public web URLs)]
@@ -163,7 +165,8 @@ flowchart LR
     GA4Client --> GA4
     GA4Client --> OAuth
     Agents --> Gemini
-    Agents --> DeepSeek
+    Agents --> Groq
+    Agents --> OpenRouter
     Tools --> Tavily
     Tools --> Titan
     Tools --> Web
@@ -173,7 +176,7 @@ flowchart LR
 
 1. **`proxy.ts`** intercepts every request. `/login` and `/api/auth/*` are public; everything else requires a valid `palisson_session` JWT, otherwise the request is redirected to `/login`.
 2. Server components (`app/(app)/*/page.tsx`) and API handlers run on Node.js. They use Drizzle to talk to Neon Postgres over HTTP and, when needed, the GA4 chokepoint client or the AI SDK.
-3. Agents (`lib/agents/*`) read the brief, the current GA4 snapshot, and the brand voice; call the LLM; persist an artifact; write an audit row.
+3. Agents (`lib/agents/*`) read the brief, accepted competitor research (`lib/research-context.ts`), the current GA4 snapshot, and the brand voice; call the model chain; persist an artifact; write an audit row.
 4. Client components render server-provided data and trigger API mutations on user action.
 5. **Human-in-the-loop** — outreach drafts are written to `artifacts` with `requires_approval = true` and `status = 'draft'`. The policy engine (`lib/policy.ts`) sets `requires_approval` for `send_email`, `publish_content`, and `change_budget` regardless of what the model says. Emails only leave through `/api/approvals/[id]/approve`, after a confirmation dialog.
 
@@ -181,16 +184,20 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    Prompt[User prompt / pasted text / URL] --> BriefAgent[Brief Agent: Gemini]
+    Prompt[User prompt / pasted text / URL] --> BriefAgent[Brief Agent: Gemini 3.6 Flash → Groq → OpenRouter]
     BriefAgent --> BriefRow[briefs row]
     BriefRow --> BriefDetail[/briefs/:id/]
-    BriefDetail --> CondenseAgent[Condense Agent: DeepSeek → Gemini]
-    BriefDetail --> RecommendAgent[Recommend Agent: DeepSeek → Gemini]
-    BriefDetail --> OutreachAgent[Outreach Agent: Gemini]
-    BriefDetail --> ContentAgent[Content Agent: Gemini]
+    BriefDetail --> CondenseAgent[Condense Agent: model chain]
+    BriefDetail --> RecommendAgent[Recommend Agent: model chain]
+    BriefDetail --> OutreachAgent[Outreach Agent: model chain]
+    BriefDetail --> ContentAgent[Content Agent: model chain]
     GA4[GA4 snapshot] -.grounds.-> RecommendAgent
     GA4 -.grounds.-> OutreachAgent
     GA4 -.grounds.-> ContentAgent
+    Research[Accepted linked research] -.grounds.-> CondenseAgent
+    Research -.grounds.-> RecommendAgent
+    Research -.grounds.-> OutreachAgent
+    Research -.grounds.-> ContentAgent
     BV[Brand voice] -.shapes.-> BriefAgent
     BV -.shapes.-> CondenseAgent
     BV -.shapes.-> RecommendAgent
@@ -214,6 +221,10 @@ All GA4 calls go through `lib/ga4/client.ts`. The exported `ga4()` function:
 - Injects the property ID server-side (`properties/<GA4_PROPERTY_ID>`); the browser never supplies it.
 - Uses an `OAuth2Client` with the decrypted access token passed via the `authClient` option — not `credentials` (which expects a service account JSON and produces `client_email is missing`).
 - Never accepts arbitrary query shapes from the model; only the deterministic query builders in `lib/ga4/queries.ts` are used by agents.
+
+### Accepted research context
+
+`lib/research-context.ts` loads the most recent `approved` research artifacts linked to a brief (`brief_id`, `type = 'research'`, `status = 'approved'`, limit 2) and trims each to a compact slice (competitor, title, overview, positioning, top opportunities, top recommended actions). `condenseBrief`, `recommendActions`, `draftOutreach`, and `generateContentPack` include this block in their prompts so downstream outputs are grounded in accepted competitor research without inventing extra facts.
 
 ### URL import safety
 
@@ -242,10 +253,11 @@ All GA4 calls go through `lib/ga4/client.ts`. The exported `ga4()` function:
 | **Auth (app)** | **`jose`** (HS256 JWT) + httpOnly cookie | Small, zero-dependency, works in Node and Edge. Single-user password from `APP_PASSWORD`; no signup flow. Login uses `crypto.timingSafeEqual` and an in-memory rate limiter. |
 | **Auth (Google)** | **Google OAuth 2.0 Authorization Code + PKCE** via `google-auth-library` (`OAuth2Client`) | PKCE avoids sending the client secret in a redirect. Only the `analytics.readonly` scope is requested. |
 | **GA4** | **`@google-analytics/data`** (Analytics Data API v1beta) | Official Node client. Wrapped in a chokepoint (`lib/ga4/client.ts`) that limits RPCs and pins the property ID. |
-| **LLM SDK** | **Vercel AI SDK** (`ai`) + `@ai-sdk/google` + `@ai-sdk/deepseek` | One typed `generateObject` interface over two providers; Zod-backed structured output; easy provider swap behind `lib/models.ts`. `maxRetries: 0` on calls so fallback happens fast. |
-| **Primary model (structured)** | **Gemini 3.5 Flash** (`gemini-3.5-flash`) | Fast, cheap, reliable JSON output for brief creation, brief import, outreach drafting, content generation, and competitor synthesis. |
-| **Primary model (reasoning)** | **DeepSeek Chat** (`deepseek-chat`) | Strong reasoning for condensing and ranking recommendations. Falls back to Gemini on any error (including `402 Insufficient Balance`). |
-| **Fallback wrapper** | `lib/llm.ts` (`generateObjectWithFallback`) | Tries DeepSeek; on any failure retries with Gemini once. Records `metadata.model = "primary" \| "fallback"` in the audit log. |
+| **LLM SDK** | **Vercel AI SDK** (`ai`) + `@ai-sdk/google` + `@ai-sdk/groq` + `@openrouter/ai-sdk-provider` | One typed `generateObject` interface over three providers; Zod-backed structured output; ordered fallback chain behind `lib/models.ts`. `maxRetries: 0` on calls so fallback happens fast. |
+| **Primary model** | **Gemini 3.6 Flash** (`gemini-3.6-flash`) | Fast, strong structured JSON output for briefs, condensation, recommendations, outreach, content packs, and competitor synthesis. |
+| **Fallback #1** | **Groq — `openai/gpt-oss-120b`** | Fast inference with reliable structured outputs; skips a dead provider immediately when Gemini hits quota or rate limits. |
+| **Fallback #2** | **OpenRouter free** (default `deepseek/deepseek-chat-v3-0324:free`, configurable via `OPENROUTER_MODEL`) | Third independent provider; skipped automatically if `OPENROUTER_API_KEY` is not set. |
+| **Fallback wrapper** | `lib/llm.ts` (`generateObjectWithFallback`) | Iterates the model chain with `maxRetries: 0`, returns the winning provider, and records `metadata.model` + `primaryError` in the audit log. |
 | **Validation** | **Zod** | Model outputs, API request bodies, email format checks, URL scheme checks. |
 | **Web search** | **Tavily Search API** | Purpose-built for agents: clean snippets, URLs, no HTML parsing. Per-query failure tracking for partial-result warnings. |
 | **URL fetch** | **Node `fetch` + `node:dns/promises` + `node:net`** | Server-side readable-text extraction with SSRF protection; no extra dependency. |
@@ -262,7 +274,8 @@ All GA4 calls go through `lib/ga4/client.ts`. The exported `ga4()` function:
 ### Libraries that are intentionally **not** used
 
 - **No service-account JSON for Google.** The app uses the single user's OAuth token, not a Google Cloud service account.
-- **No LangChain/LangGraph.** Five agent flows with explicit prompts and one structured-output wrapper don't justify a graph runtime.
+- **No LangChain/LangGraph.** Explicit prompts and one structured-output wrapper with an ordered provider chain don't justify a graph runtime.
+- **No direct DeepSeek SDK.** DeepSeek is not used directly; an OpenRouter free DeepSeek model can still be used as fallback #2 via `OPENROUTER_MODEL` if desired.
 - **No external UI kit (shadcn, MUI, Chakra).** The Palisson design system is hand-rolled in `globals.css`; Radix provides only the accessible primitives where keyboard/focus behavior matters.
 - **No database session store.** A signed JWT is sufficient for a single-user tool.
 - **No server-side PDF/DOCX runtime.** Exports are generated in the browser via dynamic imports so they don't count against Vercel function limits.
@@ -287,14 +300,14 @@ One row per user (single-user app). Holds the encrypted Google OAuth credentials
 | `updated_at` | timestamptz | default `now()` |
 
 ### `briefs`
-Structured campaign briefs.
+Comprehensive structured campaign briefs.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | uuid (PK) | generated |
 | `user_id` | text | owner |
 | `title` | text | from the model |
-| `payload` | jsonb | `{ title, objective, audience, channels[], kpi, constraints[], deadline, notes }` |
+| `payload` | jsonb | `{ title, summary, objective, audience, audiencePainPoints[], offer, coreMessage, keyMessages[], differentiators[], callToAction, channels[], kpi, successMetrics[], constraints[], risks[], deadline, firstSteps[], assumptions[], openQuestions[], notes }` |
 | `status` | text | `active` / `draft` / `archived` |
 | `version` | int | incremented on `PATCH` |
 | `created_at`, `updated_at` | timestamptz | |
@@ -325,7 +338,7 @@ Append-only-by-convention record of privileged events.
 | `action` | text | e.g. `create_brief`, `import_brief`, `approve_and_send` |
 | `target_type`, `target_id` | text nullable | e.g. `artifact`, `brief`, `oauth`, `email`, `brand_voice` |
 | `input_hash`, `output_hash` | text nullable | SHA-256 of inputs/outputs |
-| `metadata` | jsonb | model used, recipient, counts, searchMeta, brand-voice violations, error messages |
+| `metadata` | jsonb | model/provider used, recipient, counts, searchMeta, brand-voice violations, primaryError, error messages |
 | `created_at` | timestamptz | |
 
 ### `brand_voice`
@@ -367,36 +380,44 @@ The app is designed for a single owner and a small blast radius:
 6. **Human-in-the-loop send** — the `/approvals/[id]/approve` route atomically claims the draft (`draft → sending → sent`), appends the brand signature if missing, sends through Titan SMTP, records `sentAt` / `messageId`, and writes `approve_and_send` + `outreach_sent` audit events. If SMTP fails, the draft reverts to `draft` and an `outreach_send_failed` event is written.
 7. **SSRF-safe URL import** — `lib/url-fetch.ts` enforces protocol allowlist, blocks private/loopback/link-local/metadata hosts after DNS resolution, caps redirects, timeouts, and response size before any text reaches the model.
 8. **Untrusted search data** — Tavily snippets are enclosed in `<untrusted_search_results>` tags with instructions not to follow directives inside them. Only URLs actually returned by Tavily and using `http`/`https` survive into the research document, Markdown export, and PDF/DOCX exports.
-9. **Deterministic checks** — banned-phrase checks (`lib/brand-voice.ts`) and quality scoring (`lib/quality.ts`) are pure code, not model calls. Send metadata records any brand-voice violations at approval time.
-10. **Secrets** — `.env.local` is gitignored and never committed. In production, environment variables are set in Vercel and encrypted at rest.
-11. **HTTP headers** — `next.config.ts` sets HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `poweredByHeader: false`, and a baseline CSP (`script-src 'self' 'unsafe-inline'`, etc.). `'unsafe-inline'` is required for Next.js hydration in this MVP; tightening to a nonce-based CSP is a future hardening step.
-12. **Audit trail** — every agent invocation, OAuth event, brief mutation/import, approval, send, failure, variant decision, content generation, deletion, and brand voice change writes to `audit_log` with SHA-256 input/output hashes where applicable.
+9. **Deterministic checks** — banned-phrase checks (`lib/brand-voice.ts`), quality scoring (`lib/quality.ts`), and brief completeness scoring are pure code, not model calls. Send metadata records any brand-voice violations at approval time.
+10. **Sanitized AI errors** — routes map provider quota/billing/auth errors to short user-facing messages and log detailed provider errors server-side, avoiding leaking API URLs/keys into the UI.
+11. **Secrets** — `.env.local` is gitignored and never committed. In production, environment variables are set in Vercel and encrypted at rest.
+12. **HTTP headers** — `next.config.ts` sets HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `poweredByHeader: false`, and a baseline CSP (`script-src 'self' 'unsafe-inline'`, etc.). `'unsafe-inline'` is required for Next.js hydration in this MVP; tightening to a nonce-based CSP is a future hardening step.
+13. **Audit trail** — every agent invocation, OAuth event, brief mutation/import, approval, send, failure, variant decision, content generation, deletion, and brand voice change writes to `audit_log` with SHA-256 input/output hashes where applicable and the winning AI provider.
 
 ### Known security gaps (acceptable for MVP, fix before real-world outreach)
 
 - The audit log is append-only by convention; there is no DB role, trigger, or hash chain preventing edits.
 - Login rate limiting is in-memory; a distributed limiter (Upstash/Vercel KV) is needed for production.
 - No unsubscribe / POPIA opt-out footer or suppression list in outreach emails yet.
-- API error messages in some routes echo raw provider messages; sanitize before public deployment.
 - No CSP nonce yet.
 
 ---
 
-## AI model routing
+## AI model routing & fallback chain
 
-| Flow | Primary model | Fallback | Notes |
-|---|---|---|---|
-| Create brief | Gemini 3.5 Flash | — | Structured JSON (`BriefPayloadSchema`) |
-| Import brief (text / URL) | Gemini 3.5 Flash | — | Same schema; audited as `import_brief` with source metadata |
-| Condense brief | DeepSeek Chat | Gemini 3.5 Flash | `generateObjectWithFallback`, `maxRetries: 0` |
-| Recommend actions | DeepSeek Chat | Gemini 3.5 Flash | `generateObjectWithFallback`, `maxRetries: 0` |
-| Draft outreach | Gemini 3.5 Flash | — | Uses brand voice + GA4 snapshot |
-| Multi-channel content | Gemini 3.5 Flash | — | Selected channels, brand voice, optional GA4 snapshot |
-| Competitor research | Gemini 3.5 Flash | — | Tavily search (per-query failure tracking) + synthesis |
+Every agent flow uses the same ordered chain defined in `lib/models.ts`:
 
-`lib/models.ts` centralizes the provider/model bindings so swapping providers is a one-file change.
+| Order | Provider | Default model | Env key | Notes |
+|---|---|---|---|---|
+| 1 (primary) | **Gemini** | `gemini-3.6-flash` | `GOOGLE_GENERATIVE_AI_API_KEY` | Fast, strong structured JSON |
+| 2 (fallback #1) | **Groq** | `openai/gpt-oss-120b` (configurable via `GROQ_MODEL`) | `GROQ_API_KEY` | Fast fallback with structured output support |
+| 3 (fallback #2) | **OpenRouter** | `deepseek/deepseek-chat-v3-0324:free` (configurable via `OPENROUTER_MODEL`) | `OPENROUTER_API_KEY` | Free tier; skipped automatically if key is unset |
 
-`lib/llm.ts` wraps `generateObject` with a fallback attempt. On any failure (including `402 Insufficient Balance` from DeepSeek), it retries with Gemini once and records `metadata.model = "fallback"` and `metadata.fallbackReason` in the audit log.
+`lib/llm.ts` (`generateObjectWithFallback`) iterates the chain with `maxRetries: 0` so a provider failure moves to the next provider immediately. The winning provider name is stored in audit metadata as `model` (and the first failure as `primaryError` when a fallback was used).
+
+| Flow | Uses chain | Research context injected |
+|---|---|---|
+| Create brief | ✅ | — |
+| Import brief (text / URL) | ✅ | — |
+| Condense brief | ✅ | ✅ accepted linked research |
+| Recommend actions | ✅ | ✅ accepted linked research + GA4 snapshot |
+| Draft outreach | ✅ | ✅ accepted linked research + GA4 snapshot |
+| Multi-channel content | ✅ | ✅ accepted linked research + GA4 snapshot |
+| Competitor research | ✅ | — (Tavily results injected) |
+
+If all providers fail, the route returns a sanitized message: quota, billing/credit, missing/invalid API key, or generic temporary unavailability.
 
 ---
 
@@ -407,7 +428,9 @@ The app is designed for a single owner and a small blast radius:
 - **Node.js 24.x** and **npm**
 - A **Google Cloud project** with the **Google Analytics Data API** enabled and an OAuth 2.0 Web Client
 - A **Neon** Postgres project
-- A **Google AI Studio** key (Gemini) and, optionally, a **DeepSeek** API key
+- A **Google AI Studio** key for Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`)
+- A **Groq** API key (`GROQ_API_KEY`) — fallback #1
+- An **OpenRouter** API key (`OPENROUTER_API_KEY`) — fallback #2 (optional but recommended)
 - A **Tavily** API key (free tier is fine)
 - A **Titan** mailbox with SMTP access (`smtp.titan.email`, port 465 or 587)
 
@@ -471,10 +494,11 @@ Create `.env.local` in the repo root (never commit this file). See [Environment 
    ```
    This creates `tokens`, `briefs`, `artifacts`, `audit_log`, `brand_voice`.
 
-### 5. Set up Tavily, Gemini, DeepSeek, Titan
+### 5. Set up Gemini, Groq, OpenRouter, Tavily, Titan
 
 - **Gemini** — Google AI Studio → Get API key → `GOOGLE_GENERATIVE_AI_API_KEY`
-- **DeepSeek** — platform.deepseek.com → API Keys → `DEEPSEEK_API_KEY` (optional; without it, condense and recommend fall back to Gemini)
+- **Groq** — console.groq.com/keys → `GROQ_API_KEY` (optional `GROQ_MODEL`, default `openai/gpt-oss-120b`)
+- **OpenRouter** — openrouter.ai/keys → `OPENROUTER_API_KEY` (optional `OPENROUTER_MODEL`, default `deepseek/deepseek-chat-v3-0324:free`)
 - **Tavily** — tavily.com → API key → `TAVILY_API_KEY`
 - **Titan SMTP** — enable "Titan on other apps" / IMAP & SMTP access in Titan Webmail; turn off 2FA or create an app password; set `TITAN_SMTP_HOST`, `TITAN_SMTP_PORT`, `TITAN_SMTP_USER` (full email), `TITAN_SMTP_PASS`, `TITAN_FROM_ADDRESS`, `TITAN_FROM_NAME`.
 
@@ -510,8 +534,11 @@ All variables live in `.env.local` locally and in the Vercel project's Environme
 | `GOOGLE_CLIENT_SECRET` | ✅ | Google OAuth client secret |
 | `GOOGLE_REDIRECT_URI` | ✅ | Must match Google Cloud redirect URI exactly |
 | `GA4_PROPERTY_ID` | ✅ | Numeric property ID (not `G-...`) |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | ✅ | Gemini key |
-| `DEEPSEEK_API_KEY` | optional | DeepSeek key; fallback to Gemini if missing/out of credit |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | ✅ | Gemini API key (primary) |
+| `GROQ_API_KEY` | ✅ recommended | Groq API key (fallback #1) |
+| `GROQ_MODEL` | optional | Groq model ID; default `openai/gpt-oss-120b` |
+| `OPENROUTER_API_KEY` | optional | OpenRouter API key (fallback #2; skipped if unset) |
+| `OPENROUTER_MODEL` | optional | OpenRouter model ID; default `deepseek/deepseek-chat-v3-0324:free` |
 | `TAVILY_API_KEY` | ✅ | Competitor research |
 | `TITAN_SMTP_HOST` | ✅ | Usually `smtp.titan.email` (or `smtp0101.titan.email` for EU-hosted mailboxes) |
 | `TITAN_SMTP_PORT` | ✅ | `465` (SSL) or `587` (STARTTLS) |
@@ -530,8 +557,6 @@ Generate secrets with:
 ```cmd
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
-
-The new features (content packs, PDF/DOCX export, brief import, global search, quality scorecard, draft history, research compare, analytics range) require **no additional environment variables**.
 
 ---
 
@@ -576,8 +601,8 @@ new-palisson-agent/
 │  │  ├─ brand-voice/page.tsx        # Brand voice editor + reset
 │  │  ├─ search/page.tsx             # Global search results (server-rendered GET form)
 │  │  ├─ briefs/
-│  │  │  ├─ page.tsx                 # Brief list + create + import + filters
-│  │  │  └─ [id]/page.tsx            # Brief detail: edit/delete, variants, outreach, content packs, linked research
+│  │  │  ├─ page.tsx                 # Brief list + create + import + filters + completeness badges
+│  │  │  └─ [id]/page.tsx            # Brief detail: comprehensive schema, edit/delete, variants, outreach, content packs, linked research
 │  │  ├─ approvals/page.tsx          # Editable drafts, history, test email, confirm dialog, filters
 │  │  └─ research/page.tsx           # Research run, variants, compare, exports, filters
 │  ├─ api/
@@ -589,11 +614,11 @@ new-palisson-agent/
 │  │  │     ├─ callback/route.ts     # Code exchange + token save
 │  │  │     └─ disconnect/route.ts   # Revoke + delete
 │  │  ├─ briefs/
-│  │  │  ├─ route.ts                 # GET list / POST create
+│  │  │  ├─ route.ts                 # GET list / POST create (sanitized AI errors)
 │  │  │  ├─ import/route.ts          # POST import from text or URL
 │  │  │  └─ [id]/
-│  │  │     ├─ route.ts              # GET detail / PATCH edit / DELETE
-│  │  │     └─ condense/route.ts     # POST condense
+│  │  │     ├─ route.ts              # GET detail / PATCH edit (comprehensive schema) / DELETE
+│  │  │     └─ condense/route.ts     # POST condense (sanitized AI errors)
 │  │  ├─ artifacts/[id]/
 │  │  │  ├─ route.ts                 # PATCH outreach draft edits (+ history) / DELETE research or outreach
 │  │  │  ├─ accept/route.ts          # Accept variant (deletes siblings in group)
@@ -627,13 +652,14 @@ new-palisson-agent/
 │  ├─ trend-chart.tsx                # Sessions area + conversions bar SVG chart (responsive, sr table)
 │  ├─ brand-voice-badge.tsx          # Deterministic banned-phrase badge
 │  ├─ quality-scorecard.tsx          # Quality/word/read/source/banned chips
+│  ├─ brief-completeness-badge.tsx   # Brief NN/100 completeness badge
 │  ├─ search-meta-warning.tsx        # Partial Tavily failure warning
 │  ├─ compare-research-dialog.tsx    # Side-by-side research variant compare
 │  ├─ draft-history-dialog.tsx       # Draft version list + load into editor
 │  ├─ content-pack-section.tsx       # Channel selector, generate, pack cards, variants, copy
 │  ├─ export-research-buttons.tsx    # Export PDF / Export DOCX (client-side dynamic import)
 │  ├─ import-brief-dialog.tsx        # Paste text / From URL import dialog
-│  ├─ edit-brief-dialog.tsx          # Brief edit dialog
+│  ├─ edit-brief-dialog.tsx          # Comprehensive brief edit dialog
 │  ├─ delete-brief-button.tsx        # Confirm + delete brief
 │  ├─ delete-research-button.tsx     # Confirm + delete research doc
 │  ├─ delete-approval-button.tsx     # Confirm + delete outreach item
@@ -648,11 +674,12 @@ new-palisson-agent/
 │  ├─ crypto.ts                      # AES-256-GCM encrypt/decrypt, sha256
 │  ├─ export.ts                      # researchToPdf / researchToDocx (dynamic imports)
 │  ├─ format.ts                      # outreachToText, condensedBriefToText, researchToMarkdown, downloadTextFile, sanitizeFilename, isSafeHttpUrl
-│  ├─ llm.ts                         # generateObjectWithFallback (DeepSeek → Gemini, maxRetries: 0)
-│  ├─ models.ts                      # Provider/model bindings
+│  ├─ llm.ts                         # generateObjectWithFallback (ordered chain, maxRetries: 0, returns provider)
+│  ├─ models.ts                      # Provider/model bindings + getModelChain (Gemini → Groq → OpenRouter)
 │  ├─ policy.ts                      # requiresHumanApproval()
-│  ├─ quality.ts                     # computeArtifactQuality, formatReadingTime
+│  ├─ quality.ts                     # computeArtifactQuality, computeBriefCompleteness, formatReadingTime
 │  ├─ rate-limit.ts                  # In-memory login limiter
+│  ├─ research-context.ts            # Loads accepted research slices + prompt formatter
 │  ├─ search.ts                      # Global search across briefs + artifacts
 │  ├─ url-fetch.ts                   # SSRF-safe URL fetch + HTML-to-text
 │  ├─ db/
@@ -667,11 +694,11 @@ new-palisson-agent/
 │  │  ├─ email.ts                    # Nodemailer/Titan SMTP, validation, signature, HTML
 │  │  └─ search.ts                   # Tavily search with dedupe + snippet cap
 │  └─ agents/
-│     ├─ brief.ts                    # createBriefFromPrompt (incl. import), condenseBrief
-│     ├─ recommend.ts                # recommendActions
-│     ├─ outreach.ts                 # draftOutreach
+│     ├─ brief.ts                    # createBriefFromPrompt (incl. import), condenseBrief (research-aware)
+│     ├─ recommend.ts                # recommendActions (research + GA4 aware)
+│     ├─ outreach.ts                 # draftOutreach (research + GA4 aware)
 │     ├─ research.ts                 # runCompetitorResearch (per-query failure tracking)
-│     └─ content.ts                  # generateContentPack
+│     └─ content.ts                  # generateContentPack (research + GA4 aware)
 ├─ drizzle.config.ts                 # drizzle-kit config; loads .env.local via @next/env
 ├─ postcss.config.mjs                # Tailwind v4 PostCSS plugin
 ├─ next.config.ts                    # serverExternalPackages, optimizePackageImports, security headers
@@ -701,13 +728,13 @@ All routes require a valid `palisson_session` cookie except `/api/auth/login` an
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/briefs` | List briefs (newest first, limit 100) |
-| POST | `/api/briefs` | Create brief from `{ prompt }` via Gemini; audit `create_brief` |
+| GET | `/api/briefs` | List briefs (newest first) |
+| POST | `/api/briefs` | Create comprehensive brief from `{ prompt }` via model chain; audit `create_brief`; sanitized errors |
 | POST | `/api/briefs/import` | `{ mode: 'text', text }` or `{ mode: 'url', url }` → fetch (if URL), structure brief; audit `import_brief` |
 | GET | `/api/briefs/[id]` | Brief + its artifacts |
-| PATCH | `/api/briefs/[id]` | Update brief fields (validated by brief schema), bump `version`, audit `update_brief` |
+| PATCH | `/api/briefs/[id]` | Update comprehensive brief fields (validated by brief schema), bump `version`, audit `update_brief` |
 | DELETE | `/api/briefs/[id]` | Delete brief and its condensed/recommendation/content_pack artifacts; keeps outreach + research; audit `delete_brief` |
-| POST | `/api/briefs/[id]/condense` | Condense via DeepSeek→Gemini; insert `condensed_brief` artifact; audit `condense_brief` |
+| POST | `/api/briefs/[id]/condense` | Condense via model chain + accepted research; insert `condensed_brief` artifact; audit `condense_brief` |
 
 ### Artifacts (variants, draft edits, deletes)
 
@@ -726,10 +753,10 @@ All routes require a valid `palisson_session` cookie except `/api/auth/login` an
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/agents/recommend` | `{ briefId }` → recommendations (DeepSeek→Gemini); audit `recommend_actions` |
-| POST | `/api/agents/outreach` | `{ briefId, to, recipientName?, notes? }` → outreach draft (Gemini); audit `draft_outreach` |
-| POST | `/api/agents/research` | `{ competitor, focus?, briefId? }` → Tavily + Gemini doc with `searchMeta`; audit `run_competitor_research` |
-| POST | `/api/agents/content` | `{ briefId, channels? }` → content pack (Gemini); audit `generate_content_pack` |
+| POST | `/api/agents/recommend` | `{ briefId }` → recommendations via model chain + research + GA4; audit `recommend_actions` |
+| POST | `/api/agents/outreach` | `{ briefId, to, recipientName?, notes? }` → outreach draft via model chain + research + GA4; audit `draft_outreach` |
+| POST | `/api/agents/research` | `{ competitor, focus?, briefId? }` → Tavily + model chain doc with `searchMeta`; audit `run_competitor_research` |
+| POST | `/api/agents/content` | `{ briefId, channels? }` → content pack via model chain + research + GA4; audit `generate_content_pack` |
 
 ### Research list
 
@@ -765,11 +792,11 @@ All routes require a valid `palisson_session` cookie except `/api/auth/login` an
 | Path | Type | Notes |
 |---|---|---|
 | `/login` | Client page | Branded split card; password field; error + live status |
-| `/` | Server page | Dashboard: setup checklist, Suspense-wrapped GA4 card, counts, recent briefs |
+| `/` | Server page | Dashboard: setup checklist, Suspense-wrapped GA4 card, counts, recent briefs with completeness badges |
 | `/search` | Server page | Global search (`?q=`) across briefs, research, outreach, content |
 | `/analytics` | Server page | Range picker (7/28/90), KPIs, trend chart, channel table, connect/disconnect |
-| `/briefs` | Client page | Create, import, search/status filter, list |
-| `/briefs/[id]` | Client page | Details, edit/delete, recommendations, outreach, content packs, linked research, condensed |
+| `/briefs` | Client page | Create, import, search/status filter, list with completeness badges |
+| `/briefs/[id]` | Client page | Comprehensive brief, completeness hint, edit/delete, recommendations, outreach, content packs, linked research, condensed |
 | `/approvals` | Client page | Email test, editable drafts, history, confirm dialog, filters, delete, sent metadata |
 | `/research` | Client page | Research form, documents, compare, variants, exports, filters, delete |
 | `/brand-voice` | Client page | Brand voice editor + reset |
@@ -792,7 +819,7 @@ Defined in `app/globals.css` as CSS custom properties on `:root`:
 - **Brand soft** `#E6F2EF` — active pill / selected chip background
 - **Accent** `#9C3F1E` — terracotta (unsaved indicator, conversions bars)
 - **Border strong** `#7F7769` — interactive borders (≥ 3:1 non-text contrast)
-- **Danger / success / warning** tints for badges, alerts, and quality/warning chips
+- **Danger / success / warning** tints for badges, alerts, and quality/completeness chips
 
 ### Component layer
 
@@ -804,7 +831,7 @@ Defined in `app/globals.css` as CSS custom properties on `:root`:
 
 ### Mobile button grids
 
-Action bars on cards follow a consistent mobile pattern: `grid grid-cols-2 gap-2 w-full` with `sm:flex sm:flex-wrap sm:items-center sm:w-auto`; single odd items (e.g. Delete) span two columns via `col-span-2 sm:contents`; `CopyButton` and dialog triggers stretch to `w-full` below the desktop breakpoint. Brief header uses 2×2 on mobile, 4-column on tablet, inline row on `lg`. This keeps every toolbar aligned with no orphan gaps.
+Action bars on cards follow a consistent mobile pattern: `grid grid-cols-2 gap-2 w-full` with `sm:flex sm:flex-wrap sm:items-center sm:w-auto`; single odd items (e.g. Delete) span two columns via `col-span-2 sm:contents`; `CopyButton` and dialog triggers stretch to `w-full` below the desktop breakpoint. Brief header uses 2×2 on mobile, 4-column on tablet, inline row on `lg`.
 
 ### Motion
 
@@ -822,7 +849,7 @@ Action bars on cards follow a consistent mobile pattern: `grid grid-cols-2 gap-2
 - **Forms** — every field has a `<label>`, errors are `aria-describedby`-linked, `aria-invalid` set on failure, `aria-busy` on submit.
 - **Touch targets** — buttons meet the 24×24px minimum; mobile drawer items and icon triggers are ≥ 44px.
 - **Focus management** — accepting a variant removes siblings; focus is restored to the surviving card.
-- **Contrast** — text, interactive borders, and quality/warning chips meet WCAG 2.2 AA against the effective light frosted surface.
+- **Contrast** — text, interactive borders, and quality/warning/completeness chips meet WCAG 2.2 AA against the effective light frosted surface.
 - **Fallbacks** — opaque surfaces under `prefers-reduced-transparency`, darker text/borders under `prefers-contrast: more`, system colors under `forced-colors: active`.
 
 ---
@@ -832,7 +859,7 @@ Action bars on cards follow a consistent mobile pattern: `grid grid-cols-2 gap-2
 1. Push the repo to GitHub (keep `.env.local` ignored; confirm with `git check-ignore -v .env.local`).
 2. Run `npm run build` locally; fix any build error before deploying.
 3. Import the repo in Vercel → framework preset **Next.js**, root `./`, Node 24.x.
-4. Add all environment variables from `.env.local` to the Vercel project (Production + Preview). Set:
+4. Add all environment variables from `.env.local` to the Vercel project (Production + Preview), including `GROQ_API_KEY`, `OPENROUTER_API_KEY`, and optional `GROQ_MODEL` / `OPENROUTER_MODEL`. Set:
    - `APP_BASE_URL` (or `NEXT_PUBLIC_BASE_URL`) to `https://<your-project>.vercel.app` (no trailing slash)
    - `GOOGLE_REDIRECT_URI` to `https://<your-project>.vercel.app/api/auth/google/callback`
 5. In Google Cloud OAuth client, add the production redirect URI:
@@ -841,26 +868,27 @@ Action bars on cards follow a consistent mobile pattern: `grid grid-cols-2 gap-2
    ```
    Keep the localhost URI for local dev. Wait a few minutes for Google to propagate.
 6. Confirm `DATABASE_URL` / `DATABASE_URL_UNPOOLED` point at the Neon branch that has the tables. For production, create a dedicated Neon branch and run `npm run db:push` against it.
-7. Deploy. Redeploy after adding or changing env vars.
+7. Deploy. **Redeploy after adding or changing env vars.**
 8. Verify:
    - Sign in → dashboard shows setup checklist → `/analytics` → Connect GA4 → data, trend chart, range picker work; `/audit` shows `connect_ga4`
-   - `/briefs` → create, import from text, import from a public URL, edit, delete → `/briefs/[id]` → condense → recommend → draft outreach → generate content pack
+   - `/briefs` → create (comprehensive brief), import from text, import from a public URL, edit, delete; completeness badge updates → `/briefs/[id]` → condense → recommend → draft outreach → generate content pack
    - `/approvals` → Send test email → edit + save draft (history grows) → Approve & send → email arrives
-   - `/research` → run → compare variants → export PDF/DOCX/Markdown → accept one variant
+   - `/research` → run → compare variants → export PDF/DOCX/Markdown → accept one variant → return to brief and condense/recommend to confirm accepted research context is used
    - `/brand-voice` → save → persists
    - `/search` → finds briefs, research, outreach, content
-   - `/audit` → shows events
+   - `/audit` → shows events with `model` provider recorded
    - Mobile width 375px: hamburger nav, drawer, no horizontal overflow, tables scroll inside cards, button grids aligned
    - `https://<project>.vercel.app/.env.local` returns 404
 
 ### Operational notes
 
-- **Vercel function duration:** agent routes, brief create/import/condense, approve, and content generation export `maxDuration = 60`; research list, email test, dashboard, and analytics export `30`. Without this, long Tavily + Gemini runs and SMTP sends can hit the default 10s limit and return 504.
+- **Vercel function duration:** agent routes, brief create/import/condense, approve, and content generation export `maxDuration = 60`; research list, email test, dashboard, and analytics export `30`.
+- **AI provider fallbacks on Vercel:** both `GROQ_API_KEY` and `OPENROUTER_API_KEY` must be set in the **Production** environment and you must **redeploy** for them to take effect. If Groq reports missing key, check the exact variable name and environment scope.
 - **Titan SMTP from Vercel:** if port 465 is blocked or auth fails, try 587. If outbound SMTP is blocked on your plan, use **Copy email** as a demo fallback and route sending through an email API later.
 - **Google OAuth Testing mode:** refresh tokens expire after 7 days. Reconnect once on `/analytics` before any demo more than a week after connecting.
 - **Fonts on build:** if `next/font/google` fails to fetch during a Vercel build, retry; persistent failures can switch to a local font.
 - **Turbopack production build:** if Turbopack produces a production-only error, use `npm run build:webpack` (`next build --webpack`) as a fallback.
-- **PDF/DOCX export:** generated in the browser via dynamic imports, so they add zero server runtime and don't affect Vercel limits; the libraries only load when an export button is clicked.
+- **PDF/DOCX export:** generated in the browser via dynamic imports, so they add zero server runtime and don't affect Vercel limits.
 
 ---
 
@@ -882,13 +910,13 @@ Sending email, publishing content, or changing budget cannot be undone. The poli
 Only `analytics.readonly` is requested. The app can read reports; it cannot change configuration or data even if a token leaked.
 
 ### 6. Structured brand voice + deterministic checks
-Brand voice moved from a single env string to a `brand_voice` table with a dedicated editor. A pure-code check (`lib/brand-voice.ts`) scans every artifact against banned phrases, so the UI can flag violations without trusting the model's self-report. On send, any violations are recorded in audit metadata.
+Brand voice lives in a `brand_voice` table with a dedicated editor. A pure-code check (`lib/brand-voice.ts`) scans every artifact against banned phrases, so the UI can flag violations without trusting the model's self-report. On send, any violations are recorded in audit metadata.
 
-### 7. Deterministic quality scorecard
-`lib/quality.ts` computes a simple, explainable score (word count, reading time, source count for research, banned-phrase count, structural completeness) per artifact type. It's not an eval harness — it's a fast, honest signal the owner can see on every card.
+### 7. Deterministic quality & completeness scoring
+`lib/quality.ts` computes a simple, explainable artifact score (word count, reading time, source count for research, banned-phrase count, structural completeness) and a brief completeness score (weighted checks across the comprehensive schema plus a missing-field list). It's not an eval harness — it's a fast, honest signal the owner can see on every card.
 
-### 8. Deterministic fallback across providers
-`lib/llm.ts` wraps `generateObject` with a DeepSeek→Gemini fallback and `maxRetries: 0`. A depleted DeepSeek balance never breaks condense/recommend; the audit log records `metadata.model = "fallback"`.
+### 8. Multi-provider fallback chain
+`lib/llm.ts` wraps `generateObject` with an ordered chain: Gemini 3.6 Flash → Groq (`openai/gpt-oss-120b`) → OpenRouter free, with `maxRetries: 0` so failover happens immediately. The winning provider is recorded in the audit log and mapped to short sanitized user messages on complete failure.
 
 ### 9. Variants with a single winner
 Condense, recommend, research, and content packs can be run multiple times; each run is a variant. Accepting one removes the others in the same group (`brief_id` for brief-scoped types; competitor name for research). This lets the owner compare attempts (including side-by-side research comparison) without accumulating unreviewed artifacts.
@@ -896,22 +924,25 @@ Condense, recommend, research, and content packs can be run multiple times; each
 ### 10. Editable drafts + history before sending
 Outreach drafts are edited on `/approvals`; each save pushes the previous state into `payload.history` (last 10) rather than a new table, keeping the schema simple and the history tied to the artifact's lifecycle. Approve-and-send atomically claims the draft (`draft → sending → sent`), writes intent audit rows before the SMTP call, and reverts on failure.
 
-### 11. Multi-channel content as a first-class artifact
-Content packs are stored as `content_pack` artifacts (not a separate table) so they inherit variant accept/reject, brand-voice checks, quality scoring, and the `brief_id` grouping without new infrastructure. Channels are chosen per run; generation returns exactly the requested channels in order.
+### 11. Comprehensive briefs grounded in accepted research
+The brief schema separates business objective, core message, and call to action, and adds pain points, key messages, differentiators, success metrics, risks, first steps, assumptions, and open questions. Accepted competitor research linked to a brief is loaded by `lib/research-context.ts` and injected into condense, recommend, outreach, and content prompts so downstream work reflects real market context rather than inventing it.
 
-### 12. Client-side exports via dynamic imports
+### 12. Multi-channel content as a first-class artifact
+Content packs are stored as `content_pack` artifacts (not a separate table) so they inherit variant accept/reject, brand-voice checks, quality scoring, and `brief_id` grouping without new infrastructure.
+
+### 13. Client-side exports via dynamic imports
 PDF (`pdf-lib`) and DOCX (`docx`) are imported only when an export button is clicked, so the initial bundle stays small and there is no server runtime cost or Vercel duration risk.
 
-### 13. Server-side global search with `ILIKE` on `payload::text`
+### 14. Server-side global search with `ILIKE` on `payload::text`
 For a single-user dataset this is fast enough and avoids a search index. Wildcards are escaped so `%` and `_` are matched literally. Results are grouped and capped per group.
 
-### 14. SSRF-safe URL import
+### 15. SSRF-safe URL import
 Fetching arbitrary URLs server-side is risky by default. `lib/url-fetch.ts` validates scheme, hostname, and every DNS-resolved address (IPv4 and IPv6, including IPv4-mapped), re-validates each redirect hop, and caps size, redirects, and time before HTML is reduced to readable text.
 
-### 15. Design system as a single source of truth
+### 16. Design system as a single source of truth
 All colours, radii, glass effects, buttons, inputs, and badges live in `app/globals.css` as `.pal-*` classes. Pages compose these classes instead of repeating Tailwind strings, which made the frosted-glass + squircle rebrand and later button-grid alignment fixes mechanical rather than page-by-page rewrites.
 
-### 16. Progressive enhancement for modern CSS
+### 17. Progressive enhancement for modern CSS
 `corner-shape: squircle` is applied alongside `border-radius`; browsers without support keep standard rounded corners. `backdrop-filter` is layered under `@supports not` and `prefers-reduced-transparency` fallbacks.
 
 ---
@@ -926,7 +957,7 @@ All colours, radii, glass effects, buttons, inputs, and badges live in `app/glob
 **Fix:** `npm install -D tailwindcss @tailwindcss/postcss`, delete `.next`, restart.
 
 ### `Module not found: Can't resolve '@/components/...'`
-**Cause:** a page import was updated before the new component file was created (e.g. `export-research-buttons`, `content-pack-section`).
+**Cause:** a page import was updated before the new component file was created (e.g. `export-research-buttons`, `content-pack-section`, `brief-completeness-badge`).
 **Fix:** create the missing component files and confirm the path under `components/`.
 
 ### `error: unknown command 'push'` from `drizzle-kit`
@@ -958,20 +989,12 @@ All colours, radii, glass effects, buttons, inputs, and badges live in `app/glob
 **Cause:** calling `getBaseUrl()` at module scope with a throw in production during build-time config collection.
 **Fix:** `lib/base-url.ts` falls back to `GOOGLE_REDIRECT_URI` origin, then Vercel system URLs, then `http://localhost:3000`; routes call `getBaseUrl()` inside the handler, not at top level.
 
-### `Insufficient Balance` from DeepSeek
-**Cause:** valid key with no credit returns 402.
-**Fix:** top up or rely on `lib/llm.ts` fallback (audit shows `metadata.model = "fallback"`).
-
-### `Invalid login: 535 5.7.8 Error: authentication failed` from Titan
-**Cause:** Titan blocked third-party SMTP auth — a mailbox setting.
-**Fix:** in Titan Webmail enable "Titan on other apps" / IMAP & SMTP access; if 2FA is on, use an app password (or turn 2FA off); use the full email as `TITAN_SMTP_USER`; try `smtp0101.titan.email` for EU-hosted mailboxes; try port 587; restart `npm run dev` after editing `.env.local`.
-
-### Competitor research times out on Vercel
-**Cause:** default 10s function limit with three Tavily queries + Gemini.
-**Fix:** ensure `export const maxDuration = 60;` is present in `app/api/agents/research/route.ts` and redeploy.
-
-### `Route segment config "dynamic" is not compatible with nextConfig.cacheComponents`
-**Fix:** remove `cacheComponents: true` from `next.config.ts` for the MVP, or migrate pages to Cache Components.
+### All AI models failed / quota reached / Groq API key missing
+**Cause:** Gemini free-tier quota exhausted (`generate_content_free_tier_requests` daily limit), and fallback provider key missing or out of quota in the environment actually serving the app (usually Vercel Production).
+**Fix:**
+- Add `GROQ_API_KEY` and `OPENROUTER_API_KEY` in **Vercel → Settings → Environment Variables → Production** and **redeploy**.
+- Confirm `GROQ_MODEL` (default `openai/gpt-oss-120b`) and `OPENROUTER_MODEL` (default `deepseek/deepseek-chat-v3-0324:free`) are compatible with structured output; if Groq fails on schema, try `GROQ_MODEL=llama-3.3-70b-versatile`.
+- Routes now return short sanitized messages; check Vercel Logs for the detailed per-provider failure line.
 
 ### `error TS18048: 'channels' is possibly 'undefined'` in `app/api/agents/content/route.ts`
 **Fix:** narrow with a local `filtered` array before assigning to `channels`, so `filtered.length` is checked on a non-optional value.
@@ -986,18 +1009,21 @@ All colours, radii, glass effects, buttons, inputs, and badges live in `app/glob
 ### Vercel build fails with a Turbopack-only error
 **Fix:** run `npx next build --webpack` locally; if it passes, set the Vercel Build Command to `next build --webpack`.
 
+### Existing briefs look sparse or score low on completeness
+**Cause:** older briefs were created with the earlier flat 8-field schema before the comprehensive brief update.
+**Fix:** open **Edit brief** and fill missing fields (summary, core message, pain points, first steps, etc.); the completeness badge updates immediately on save.
+
 ---
 
 ## Roadmap & known gaps
 
 ### Known gaps in the current MVP
 
-- **No automated tests or CI.** No unit, integration, or end-to-end suite yet (a minimal GitHub Action running `npm run build` + `tsc --noEmit` would catch type errors before Vercel does).
+- **No automated tests or CI.** No unit, integration, or end-to-end suite yet (a minimal GitHub Action running `npm run build` + `tsc --noEmit` would catch type errors before Vercel).
 - **Audit log is append-only by convention only.** No DB role, trigger, or hash chain.
 - **Login rate limiting is in-memory.** Not distributed across serverless instances.
 - **CSP uses `'unsafe-inline'`.** Required by Next.js hydration; a nonce-based CSP via `proxy.ts` is the future hardening step.
 - **Outreach has no unsubscribe / POPIA opt-out footer or suppression list.** Required before sending to real prospects at scale.
-- **API error messages can include provider details** in some routes; sanitize before public deployment.
 - **Google OAuth is in Testing mode.** Refresh tokens expire weekly until the app is published (which adds an "unverified app" warning).
 - **Titan SMTP may need mailbox settings to work.** See troubleshooting.
 - **Import from URL has no JS rendering.** SPA-only pages with client-rendered content may return little text; paste text as fallback.
@@ -1005,18 +1031,20 @@ All colours, radii, glass effects, buttons, inputs, and badges live in `app/glob
 
 ### Planned improvements
 
-- **Outreach follow-up & reply tracking** — statuses (`replied`, `no_response`, `follow_up_sent`, `closed`) and a "Draft follow-up" action using the original draft + brief.
+- **Stale artifact badges** — store `briefVersion` on artifacts; show “Brief edited since generated” + Regenerate on condensed/recommendations/content packs.
+- **Recommendation action buttons** — “Do this” routing to outreach/content/research + done/todo checklist state.
+- **Brief version history** — snapshot previous brief payloads on edit with diff + Load into editor.
+- **Brief templates & duplicate brief** — quick-start prompts and one-click duplicate.
+- **Campaign one-pager export** — brief + accepted condensed + recommendations + linked research as Markdown/PDF/DOCX.
+- **Outreach follow-up & reply tracking** — statuses (`replied`, `no_response`, `follow_up_sent`, `closed`) and a “Draft follow-up” action.
 - **POPIA compliance** — automatic opt-out footer + suppression list checked before sending.
 - **Campaign outcome tracking** — link a brief to a GA4 campaign/UTM and show before/after results.
 - **Weekly digest via Vercel Cron** — GA4 summary, pending approvals, stale briefs, new research.
 - **Competitor change monitoring** — re-run and diff research against the previous variant.
-- **Evaluation harness** — Marketing-Bench-style scoring across agent flows, stored with artifacts.
+- **Evaluation harness** — golden fixture comparisons across Gemini/Groq/OpenRouter scoring schema validity, grounding, brand-voice adherence, and completeness.
 - **Archive instead of delete + full data export (JSON)**.
 - **Distributed rate limiting** (Upstash Redis or Vercel KV) for login and AI endpoints.
-- **Spend guardrails** — daily AI call budget and a pause toggle.
 - **Error monitoring** (Sentry) and structured logging.
-- **Prompt customisation per agent in settings**, plus dark mode and PDF/DOCX export for briefs and content packs.
-- **Unsubscribe footer, CRM integrations (HubSpot/Gmail/Outlook), and email API fallback** if Titan SMTP is blocked from Vercel.
 
 ---
 
